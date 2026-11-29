@@ -1,0 +1,197 @@
+{
+  "schema": "atlas-omni-input-typed-e2e/v2",
+  "binary_version_line": "Atlas Forge 5.2.5 LTS",
+  "renderer": "headless (background, 0 GPUs)",
+  "captured_at_utc": "2026-11-29T21:30:56Z",
+  "execution_mode": "background_python_operator_dispatch (see x11_space_keymap_report.json for real X11 key/mouse injection)",
+  "all_checks_passed": true,
+  "checks": {
+    "topbar_no_blender_logo": {
+      "ok": true,
+      "menu_label": "Atlas Forge"
+    },
+    "slash_routing_and_floor_clamp": {
+      "ok": true,
+      "probes": [
+        {
+          "prompt": "/trellis grow a shell crest",
+          "kind": "masked_trellis_weld",
+          "floor_mm": 1.2,
+          "ok": true
+        },
+        {
+          "prompt": "/trellis dragon scale ridge",
+          "kind": "masked_trellis_weld",
+          "floor_mm": 1.2,
+          "ok": true
+        },
+        {
+          "prompt": "/diag trapped pocket drain",
+          "kind": "diagnostic_overlay",
+          "floor_mm": 1.2,
+          "ok": true
+        },
+        {
+          "prompt": "/diag thin wall shell",
+          "kind": "diagnostic_overlay",
+          "floor_mm": 1.2,
+          "ok": true
+        },
+        {
+          "prompt": "/heal split seam",
+          "kind": "scar_heal",
+          "floor_mm": 1.2,
+          "ok": true
+        },
+        {
+          "prompt": "/stamp rune",
+          "kind": "kitbash_stamp",
+          "floor_mm": 1.2,
+          "ok": true
+        },
+        {
+          "prompt": "/brush crease min wall 0.3mm",
+          "kind": "crease",
+          "floor_mm": 1.2,
+          "ok": true
+        },
+        {
+          "prompt": "/cut",
+          "kind": "keyed_cut_peg",
+          "floor_mm": 1.2,
+          "ok": true
+        }
+      ]
+    },
+    "zero_move_refused_zero_checkpoints": {
+      "ok": true,
+      "commands": {
+        "/brush crease": {
+          "ok": true,
+          "last_op_ok": false,
+          "checkpoints_written": 0,
+          "moved_mm": 0.0
+        },
+        "/heal": {
+          "ok": true,
+          "last_op_ok": false,
+          "checkpoints_written": 0,
+          "moved_mm": 0.0
+        },
+        "/alpha stamp dragon scales": {
+          "ok": true,
+          "last_op_ok": false,
+          "checkpoints_written": 0,
+          "moved_mm": 0.0
+        },
+        "/alpha rake chainmail": {
+          "ok": true,
+          "last_op_ok": false,
+          "checkpoints_written": 0,
+          "moved_mm": 0.0
+        },
+        "/fork make it ornate": {
+          "ok": true,
+          "last_op_ok": false,
+          "checkpoints_written": 0,
+          "moved_mm": 0.0
+        }
+      }
+    },
+    "wall_floor_cannot_be_weakened_by_prompt": {
+      "ok": true,
+      "last_op_ok": true,
+      "min_wall_after_mm": 1.2,
+      "hard_floor_mm": 1.2
+    },
+    "aimed_cursor_brush": {
+      "ok": true,
+      "aim_source": "3d_cursor",
+      "min_wall_mm": 6.2832,
+      "baseline_checkpoint_id": "chk-000001-566ab299"
+    },
+    "aimed_d_sketch_world_and_clears": {
+      "ok": true,
+      "aim_source": "d_sketch_world",
+      "stroke_cleared_after_use": true,
+      "min_wall_mm": 6.2832
+    },
+    "typed_alpha_stamp_metrics_match": {
+      "ok": true,
+      "actual_max_delta_mm": 2.0072,
+      "reported_max_interior_displacement_mm": 2.0072,
+      "min_wall_mm": 6.3906
+    },
+    "typed_alpha_from_photo": {
+      "ok": true,
+      "actual_max_delta_mm": 1.7508
+    },
+    "typed_alpha_rake_crisp_and_exact": {
+      "ok": true,
+      "actual_max_delta_mm": 1.2763,
+      "reported_max_displacement_mm": 1.2763,
+      "min_wall_mm": 8.0
+    },
+    "typed_fork_keepZ_rejected_and_discard_preserves_attrs": {
+      "ok": true,
+      "preview_count": 3,
+      "keep_Z_rejected": true,
+      "attrs_before": {
+        "uv_layers": 1,
+        "vgroup_weights": 3,
+        "mat1_faces": 50
+      },
+      "attrs_after": {
+        "uv_layers": 1,
+        "vgroup_weights": 3,
+        "mat1_faces": 50
+      }
+    },
+    "discard_after_keep_refused": {
+      "ok": true,
+      "keep_B_ok": true,
+      "discard_after_keep_refused": true
+    },
+    "typed_blend_AB_sequential": {
+      "ok": true,
+      "composition_mode": "sequential_A_then_B_patch_application",
+      "min_wall_mm": 8.0
+    },
+    "typed_cut_enforces_wall_floor": {
+      "ok": true,
+      "min_wall_after_mm": 5.5312
+    },
+    "typed_trellis_fail_closed_and_dryrun": {
+      "ok": true,
+      "offline_failed_closed": true,
+      "dryrun_backend": "local_trellis_server_dry_run_http_loopback_0_gpus",
+      "dryrun_reason": "Omni-Brush masked_trellis_weld (3d_cursor): local TRELLIS boolean weld (dry-run) (chk-000013-f87be6eb)"
+    },
+    "typed_rollback_safe_and_preserves_attrs": {
+      "ok": true,
+      "mismatched_object_refused": true,
+      "target_checkpoint_id": "chk-000001-566ab299",
+      "quantized_sha256_match": true,
+      "attrs_before": {
+        "uv_layers": 1,
+        "vgroup_weights": 3,
+        "mat1_faces": 50
+      },
+      "attrs_after": {
+        "uv_layers": 1,
+        "vgroup_weights": 3,
+        "mat1_faces": 50
+      },
+      "ledger_chain_valid": true,
+      "total_checkpoints": 13
+    },
+    "repair_rollback_and_empty_audit_failure": {
+      "ok": true,
+      "good_repair_ok": true,
+      "failed_repair_restored_mesh": true,
+      "empty_scene_audit_sets_failure": true
+    }
+  },
+  "release_tarball_name": "atlas-forge-5.2.5-linux-x64.tar.gz",
+  "release_tarball_sha256": "2e445acb5fce1a8ef1fbe836f77f1788cb912fded3aea911c5aec75a6e19af72"
+}

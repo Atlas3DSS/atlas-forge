@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "atlas-mesh-handoff/v1",
+  "title": "Atlas Forge to DragonFruit by Atlas 1-Click Resin Print Handoff Contract",
+  "description": "Strict out-of-process mesh and hero-mask handoff contract isolating Atlas Forge (GPL-3.0-or-later) from DragonFruit by Atlas (AGPL-3.0).",
+  "type": "object",
+  "required": [
+    "schema",
+    "source_app",
+    "checkpoint_id",
+    "mesh_path",
+    "format",
+    "sha256",
+    "units",
+    "up_axis",
+    "created_at",
+    "metadata"
+  ],
+  "properties": {
+    "schema": { "const": "atlas-mesh-handoff/v1" },
+    "source_app": { "type": "string", "enum": ["blender-by-atlas", "external"] },
+    "atlas_asset_id": {
+      "type": ["string", "null"],
+      "description": "Optional stable UUIDv4 so re-exports can update a part on the DragonFruit plate non-destructively."
+    },
+    "revision": { "type": "integer", "minimum": 1 },
+    "checkpoint_id": {
+      "type": "string",
+      "pattern": "^chk-[0-9]{6}-[0-9a-f]{8}$",
+      "description": "Verified Ledger checkpoint ID from Atlas Forge."
+    },
+    "mesh_path": {
+      "type": "string",
+      "description": "Absolute path to binary STL or 3MF mesh written atomically before this manifest."
+    },
+    "format": { "type": "string", "enum": ["stl", "3mf"] },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "units": { "const": "mm" },
+    "up_axis": { "const": "Z" },
+    "hero_mask_path": {
+      "type": ["string", "null"],
+      "description": "Optional absolute path to JSON face-group mask marking hero/no-support surfaces."
+    },
+    "hero_mask_sha256": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "created_at": { "type": "string", "format": "date-time" },
+    "metadata": {
+      "type": "object",
+      "required": ["name", "scale_mm"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "scale_mm": { "type": "number", "exclusiveMinimum": 0 },
+        "bounds_mm": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "manifold": { "type": "boolean" },
+        "watertight": { "type": "boolean" },
+        "triangle_count": { "type": "integer", "minimum": 0 },
+        "min_wall_mm": { "type": ["number", "null"] },
+        "island_count_est": { "type": ["integer", "null"], "minimum": 0 },
+        "volume_cm3": { "type": ["number", "null"] },
+        "source_blend_path": { "type": ["string", "null"] },
+        "source_blend_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "verified_ledger_chain_hash": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
+  },
+  "x-transport": {
+    "discovery_file": "~/.local/state/atlas/dragonfruit_bridge.json",
+    "default_port": 47391,
+    "push_endpoint": "POST http://127.0.0.1:<port>/v1/handoff/mesh",
+    "auth_header_if_published": "Authorization: Bearer <token>",
+    "dropbox_fallback_dir": "~/.local/share/atlas/handoff/dragonfruit",
+    "dropbox_filename_pattern": "<uuid>.handoff.json",
+    "atomic_commit_order": [
+      "write <uuid>.<stl|3mf>.tmp -> fsync -> rename <uuid>.<stl|3mf>",
+      "optional: write <uuid>.hero_mask.json.tmp -> fsync -> rename <uuid>.hero_mask.json",
+      "write <uuid>.handoff.json.tmp -> fsync -> rename <uuid>.handoff.json"
+    ]
+  }
+}

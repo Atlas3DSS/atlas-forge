@@ -1,0 +1,55 @@
+{
+  "schema": "atlas-open-core-catalog/v1",
+  "product_public_mark": "Atlas Forge",
+  "product_slug": "atlas-forge",
+  "upstream_attribution": "Built on Blender 5.2.5 LTS (GPL-3.0-or-later). Not an official Blender Foundation release.",
+  "gpl_compliance_invariant": {
+    "core_application_license": "GPL-3.0-or-later",
+    "corresponding_source_provided": true,
+    "feature_gating_in_gpl_core": "NONE — 100% of Creative Mode, Power User Mode, Verified Ledger, Omni-Brushes, Meshmixer surgery, 16-bit Sculpt Alphas, Bones-First rigging, and Godot/DragonFruit bridges ship free and open-source under GPLv3.",
+    "commercial_pack_firewall": "Pro Studio Packs contain strictly pure declarative data and media assets (16-bit PNG alphas, JSON presets, STL/GLB kitbash stamps, lighting rigs, resin print profiles). Zero Python/C/shared-library code is allowed inside any pack archive (enforced by pro_packs.py).",
+    "mit_trellis_worker_boundary": "Out-of-process loopback HTTP/JSON worker under MIT license (zero GPL imports, zero shared libraries)."
+  },
+  "tiers": [
+    {
+      "tier": "open_starter",
+      "price_model": "Free / Open-Source (GPLv3 Core + CC0-1.0 Starter Pack)",
+      "deliverables": [
+        "Turnkey Linux x64 Atlas Forge 5.2.5 LTS release bundle + 1-command zero-root installer",
+        "atlas-miniature-sculpt-starter-1.0.0.atlaspack.zip (5x 16-bit sculpt alphas, 8 Omni-Brush presets, 3 resin/FDM profiles, 3 Godot rig templates, 2 AgX studio rigs)",
+        "Out-of-process MIT TRELLIS.2-4B loopback worker (local GPU)",
+        "1-click bridges to Godot by Atlas and DragonFruit by Atlas"
+      ]
+    },
+    {
+      "tier": "pro_studio",
+      "price_model": "One-Time Pack Purchase or Optional Studio Subscription (Data-Only Packs + Signed Releases)",
+      "target_buyers": "Tabletop miniature studios, indie 3D/game artists, resin print-farm sculptors",
+      "planned_packs": [
+        {
+          "pack_id": "atlas-pro-tabletop-armory-v1",
+          "contents": "120+ 16-bit de-lit armor/chainmail/cloth/heraldry sculpt alphas + 60 manifold resin-tested kitbash stamps (rivets, skulls, runes, filigree, bases) + calibrated 28mm/32mm/75mm DragonFruit print profiles"
+        },
+        {
+          "pack_id": "atlas-pro-creature-anatomy-v1",
+          "contents": "80+ 16-bit organic scale/hide/fur/scar sculpt alphas + quadruped/winged/humanoid Bones-First rig templates + 16 studio AgX look-dev cyclorama rigs"
+        },
+        {
+          "pack_id": "atlas-pro-archviz-terrain-v1",
+          "contents": "100+ seamless masonry/cobblestone/wood/ruins Mode-B rake alphas + keyed-cut interlocking wargaming terrain templates"
+        }
+      ]
+    },
+    {
+      "tier": "enterprise_onprem",
+      "price_model": "Annual On-Prem License + Support SLA (Zero Cloud Lock-In)",
+      "target_buyers": "Miniature/collectibles manufacturers, print-farm production pipelines, game studios",
+      "deliverables": [
+        "Signed turnkey Linux/Windows workstation installers for full Atlas Creative Suite (Atlas Forge + Godot + DragonFruit + local ingine-serve)",
+        "Tamper-evident Enterprise Verified Ledger audit exporter (cryptographic chain receipts from concept -> sculpt -> print plate)",
+        "Custom Plato's Key / TRELLIS style-adapter fitting on studio-owned IP (100% on-prem, zero weights shared)",
+        "Dedicated GPU compute burst integration (optional remote TRELLIS.2 / Cycles render muscle)"
+      ]
+    }
+  ]
+}

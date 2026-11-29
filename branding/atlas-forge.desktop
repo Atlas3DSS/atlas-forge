@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Atlas Forge
+GenericName=3D Modeler & Creative Suite
+Comment=Built on Blender 5.2.5 LTS (GPL-3.0-or-later). Not an official Blender Foundation release.
+Exec=@ATLAS_FORGE_EXEC@ %f
+Icon=@ATLAS_FORGE_ICON@
+Terminal=false
+Type=Application
+Categories=Graphics;3DGraphics;
+StartupNotify=true
+StartupWMClass=AtlasForge

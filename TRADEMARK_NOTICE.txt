@@ -1,0 +1,20 @@
+Atlas Forge 5.2.5 LTS — Trademark & Attribution Notice
+===================================================================
+
+Built on Blender 5.2.5 LTS (GPL-3.0-or-later). Not an official Blender Foundation release.
+
+1. Independent Atlas Product Mark
+   "Atlas Forge" and "Atlas Creative Suite" are independent names for Atlas Creative Lab's
+   distribution. "Blender" and the Blender logo are registered trademarks of the Blender
+   Foundation. Zero Blender Foundation logos or official Blender launcher branding are
+   included in this release package.
+
+2. Four-Way License Isolation
+   - Atlas Forge core application (app/, bin/, source/): GPL-3.0-or-later.
+   - TRELLIS.2-4B out-of-process worker (workers/trellis_mit/): MIT License, invoked
+     strictly across a localhost HTTP/JSON process boundary with zero GPL code imports.
+   - Open Starter Pack (packs/*.atlaspack.zip): CC0-1.0 pure declarative data/media assets
+     (zero executable code; enforced by pro_packs.py data-only firewall).
+   - Sibling integrations (Godot by Atlas [MIT], DragonFruit by Atlas [AGPL-3.0],
+     atlas-ingine [Apache-2.0]) operate strictly out-of-process over documented localhost
+     contracts (contracts/).

@@ -1,0 +1,33 @@
+{
+  "schema": "atlas-zero-chrome-3state/v1",
+  "all_zero": true,
+  "binary_version_line": "Atlas Forge 5.2.5 LTS",
+  "release_tarball_name": "atlas-forge-5.2.5-linux-x64.tar.gz",
+  "release_tarball_sha256": "2e445acb5fce1a8ef1fbe836f77f1788cb912fded3aea911c5aec75a6e19af72",
+  "display_size": "1440x900",
+  "renderer": "Xvfb + Mesa Vulkan Lavapipe",
+  "shadow_mask_pad_px": 40,
+  "omni_rect_px": [
+    324.17,
+    33.33,
+    791.67,
+    54.17
+  ],
+  "creative_areas": 1,
+  "power_user_areas": 4,
+  "captured_at_utc": "2026-11-29T21:35:16Z",
+  "states": {
+    "blender_creative_mode.png": {
+      "diff_outside_mask_px": 0,
+      "diff_vs_initial_rest_px": 0
+    },
+    "blender_creative_after_reveal.png": {
+      "diff_outside_mask_px": 0,
+      "diff_vs_initial_rest_px": 0
+    },
+    "blender_creative_after_roundtrip.png": {
+      "diff_outside_mask_px": 0,
+      "diff_vs_initial_rest_px": 0
+    }
+  }
+}

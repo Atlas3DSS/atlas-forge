@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema": "atlas-omni-ipc/v1",
+  "description": "Shared out-of-process localhost HTTP/SSE IPC contract between Atlas Forge (GPL-3.0-or-later), Godot by Atlas (MIT), DragonFruit by Atlas (AGPL-3.0), and atlas-ingine (ingine-serve, Apache-2.0).",
+  "endpoint": {
+    "default_url": "http://127.0.0.1:8003",
+    "env_override": "ATLAS_INGINE_URL",
+    "loopback_only_default": true
+  },
+  "shared_daemon_headers": {
+    "X-Atlas-Client-Scope": "blender:<project_uuid>",
+    "X-Atlas-App": "blender-by-atlas",
+    "X-Atlas-Protocol": "atlas-omni-ipc/v1",
+    "sibling_scopes": [
+      "blender:<project_uuid>",
+      "godot:<project_uuid>",
+      "dragonfruit:<project_uuid>"
+    ],
+    "note": "Start ingine-serve with --cache-namespace-header X-Atlas-Client-Scope so Blender, Godot, and DragonFruit share one GPU model in VRAM without KV prefix-cache cross-contamination."
+  },
+  "routes": {
+    "health": {
+      "method": "GET",
+      "path": "/health",
+      "verified_in": "atlas-ingine/native/src/serve/chat_server.cpp:296-317",
+      "response_fields": [
+        "status",
+        "model",
+        "model_family",
+        "kv_cache_mode",
+        "supported_kv_cache_modes",
+        "loop_passes",
+        "loopcd",
+        "supports_structured_output",
+        "warm_start",
+        "warm_start_tokens",
+        "waiting",
+        "running",
+        "active",
+        "max_batch",
+        "max_queue"
+      ]
+    },
+    "models": {
+      "method": "GET",
+      "path": "/v1/models",
+      "verified_in": "atlas-ingine/native/src/serve/chat_server.cpp:318-327",
+      "response_fields": [
+        "object",
+        "data[].id",
+        "data[].max_model_len",
+        "data[].input_modalities",
+        "data[].supports_structured_output"
+      ]
+    },
+    "personas": {
+      "method": "GET",
+      "path": "/v1/personas",
+      "verified_in": "atlas-ingine/native/src/serve/chat_server.cpp:328-329"
+    },
+    "chat_completions": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "verified_in": "atlas-ingine/native/src/serve/chat_server.cpp:337-400",
+      "required_headers": ["Content-Type: application/json", "Content-Length"],
+      "streaming": {
+        "protocol": "text/event-stream",
+        "data_prefix": "data: ",
+        "heartbeat_comment": ": keep-alive",
+        "heartbeat_interval_s": 5,
+        "cancel_on_socket_close_ms": 50
+      },
+      "image_input": {
+        "format": "data:image/png;base64,<b64>",
+        "max_images": 16,
+        "image_max_tokens": 4096,
+        "max_total_image_tokens": 32768,
+        "blender_turntable_angles": ["front", "right", "back", "left", "top", "hero_3_4"]
+      }
+    },
+    "optional_omni_extensions": {
+      "ears_transcribe": { "method": "POST", "path": "/v1/audio/transcriptions", "packet": "Packet C Ears" },
+      "mouth_speech": { "method": "POST", "path": "/v1/audio/speech", "packet": "Packet C Mouth" },
+      "media_generate": { "method": "POST", "path": "/v1/atlas/media/generate", "packet": "Packet A FL2VA/Image" },
+      "audio_compose": { "method": "POST", "path": "/v1/atlas/audio/compose", "packet": "Packet D YuE2" },
+      "trellis_3d_generate": {
+        "method": "POST",
+        "path": "/v1/atlas/3d/trellis",
+        "packet": "TRELLIS Organic 3D Slot",
+        "request_fields": ["prompt", "reference_image_b64", "target_height_mm", "seed", "output_dir", "format"],
+        "response_fields": ["asset_path", "sha256", "format", "seed", "prompt_sha256", "triangle_count"]
+      }
+    }
+  },
+  "blender_action_response_schema": {
+    "type": "object",
+    "required": ["summary", "ops", "verify"],
+    "properties": {
+      "summary": {
+        "type": "string",
+        "description": "Short plain-English checkpoint label shown in Omni Input preview and Verified Ledger."
+      },
+      "ops": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["op"],
+          "properties": {
+            "op": {
+              "type": "string",
+              "enum": [
+                "create_primitive",
+                "transform_object",
+                "duplicate_object",
+                "delete_object",
+                "set_origin_to_base",
+                "boolean_op",
+                "voxel_remesh",
+                "decimate",
+                "subdivide",
+                "bevel",
+                "solidify",
+                "flat_base_cut",
+                "mesh_repair_manifold",
+                "scale_to_mm",
+                "assign_pbr_material",
+                "set_studio_lighting",
+                "import_trellis_asset",
+                "export_godot_bridge",
+                "export_dragonfruit_handoff"
+              ]
+            },
+            "object_name": { "type": "string" },
+            "operand_name": { "type": "string" },
+            "primitive": { "type": "string", "enum": ["cube", "uv_sphere", "ico_sphere", "cylinder", "cone", "torus", "plane"] },
+            "boolean_mode": { "type": "string", "enum": ["UNION", "DIFFERENCE", "INTERSECT"] },
+            "solver": { "type": "string", "enum": ["MANIFOLD", "EXACT", "FLOAT"], "default": "MANIFOLD" },
+            "params": { "type": "object" }
+          }
+        }
+      },
+      "verify": {
+        "type": "object",
+        "properties": {
+          "run_geometry_audit": { "type": "boolean", "default": true },
+          "require_manifold": { "type": "boolean", "default": true },
+          "require_watertight": { "type": "boolean", "default": false },
+          "min_wall_mm": { "type": "number", "minimum": 0.1, "default": 0.8 },
+          "render_turntable_angles": { "type": "boolean", "default": true },
+          "visual_expectation": { "type": "string" }
+        }
+      }
+    }
+  }
+}

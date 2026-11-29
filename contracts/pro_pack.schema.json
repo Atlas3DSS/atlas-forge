@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "atlas-pro-pack/v1",
+  "title": "Atlas Creative Suite Open-Core / Pro Studio Asset Pack Manifest Schema",
+  "description": "Strict pure-data asset pack contract for Atlas Forge (Built on Blender) and sibling Atlas Creative Suite tools. Enforces zero executable code inside packs (airtight GPLv3 <-> Commercial Data separation + supply-chain safety) and per-file SHA-256 + canonical bundle_sha256 verification.",
+  "type": "object",
+  "required": [
+    "schema",
+    "pack_id",
+    "version",
+    "tier",
+    "title",
+    "description",
+    "license",
+    "author",
+    "min_atlas_version",
+    "created_at",
+    "data_only_firewall",
+    "files",
+    "bundle_sha256"
+  ],
+  "properties": {
+    "schema": { "const": "atlas-pro-pack/v1" },
+    "pack_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[a-zA-Z0-9._-]+)?$" },
+    "tier": {
+      "type": "string",
+      "enum": ["open_starter", "pro_studio", "enterprise_onprem"]
+    },
+    "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+    "description": { "type": "string", "minLength": 10, "maxLength": 1000 },
+    "license": {
+      "type": "object",
+      "required": ["spdx_or_id", "commercial_use_allowed", "redistributable"],
+      "properties": {
+        "spdx_or_id": { "type": "string" },
+        "commercial_use_allowed": { "type": "boolean" },
+        "redistributable": { "type": "boolean" },
+        "notice_file": { "type": ["string", "null"] }
+      }
+    },
+    "author": { "type": "string" },
+    "min_atlas_version": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "data_only_firewall": {
+      "type": "object",
+      "required": ["executable_code_forbidden", "allowed_extensions"],
+      "properties": {
+        "executable_code_forbidden": { "const": true },
+        "allowed_extensions": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "properties": {
+        "blender_by_atlas": { "type": "boolean" },
+        "godot_by_atlas": { "type": "boolean" },
+        "dragonfruit_by_atlas": { "type": "boolean" }
+      }
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["relpath", "kind", "sha256", "size_bytes"],
+        "properties": {
+          "relpath": { "type": "string", "minLength": 1 },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sculpt_alpha_16bit",
+              "sculpt_alpha_meta",
+              "omni_brush_preset",
+              "resin_print_profile",
+              "lighting_rig_preset",
+              "rig_template",
+              "kitbash_stamp_glb",
+              "kitbash_stamp_stl",
+              "theme_xml",
+              "license_notice",
+              "preview_png"
+            ]
+          },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "size_bytes": { "type": "integer", "minimum": 1 },
+          "metadata": { "type": "object" }
+        }
+      }
+    },
+    "bundle_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 over canonical UTF-8 lines '<relpath>\\t<sha256>\\n' sorted lexicographically by relpath."
+    },
+    "signature": {
+      "type": ["object", "null"],
+      "properties": {
+        "algorithm": { "type": "string", "enum": ["hmac-sha256", "ed25519", "unsigned"] },
+        "key_id": { "type": "string" },
+        "sig_hex": { "type": "string" }
+      }
+    }
+  }
+}

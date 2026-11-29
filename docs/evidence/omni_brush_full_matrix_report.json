@@ -1,0 +1,2127 @@
+{
+  "schema": "atlas-omni-brush-matrix/v1",
+  "binary_version_line": "Atlas Forge 5.2.5 LTS",
+  "blender_version": "5.2.5 LTS",
+  "release_tarball_name": "atlas-forge-5.2.5-linux-x64.tar.gz",
+  "release_tarball_sha256": "2e445acb5fce1a8ef1fbe836f77f1788cb912fded3aea911c5aec75a6e19af72",
+  "renderer": "Cycles CPU (headless, 0 GPUs)",
+  "tile_display_size": "280x260",
+  "swatch_display_size": "240x220",
+  "captured_at_utc": "2026-11-29T21:34:42Z",
+  "gpu_used": 0,
+  "brush_matrix_count": 18,
+  "all_brushes_manifold": true,
+  "brushes": [
+    {
+      "id": "01_clay_draw_build",
+      "title": "1. Clay / Draw Build",
+      "category": "Sculpt",
+      "prompt": "clay draw build strip radius 7.5mm strength 85%, keep walls >= 1.2mm",
+      "compiled_kind": "clay",
+      "before_png": "tiles/01_clay_draw_build_before.png",
+      "after_png": "tiles/01_clay_draw_build_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 214,
+        "mean_delta_mm": 1.1492,
+        "max_delta_mm": 2.7513
+      },
+      "before_mesh_stats": {
+        "triangle_count": 5120,
+        "vertex_count": 2562,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          44.0
+        ],
+        "volume_cm3": 44.5057,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 43.9499,
+        "score": 0.986719
+      },
+      "after_mesh_stats": {
+        "triangle_count": 5120,
+        "vertex_count": 2562,
+        "bounds_mm": [
+          44.0,
+          46.593,
+          44.0
+        ],
+        "volume_cm3": 45.1523,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 40.0462,
+        "score": 0.986719
+      },
+      "volume_before_cm3": 44.5057,
+      "volume_after_cm3": 45.1523,
+      "volume_delta_cm3": 0.6466,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 40.0462,
+      "thin_wall_guard_probe": {
+        "plate_thickness_mm": 2.5,
+        "requested_depth_mm": 5.0,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 2.5,
+        "clamped_verts": 0,
+        "guard_held": true
+      },
+      "metrics": {
+        "brush_kind": "clay",
+        "stroke_point_count": 4,
+        "mirrored_path_count": 1,
+        "symmetry": [],
+        "affected_verts": 214,
+        "mean_vertex_delta_mm": 1.1492,
+        "max_vertex_delta_mm": 2.7513,
+        "volume_delta_cm3": 0.6466,
+        "clamped_verts": 0,
+        "blocked_verts": 0,
+        "min_wall_floor_mm": 1.2,
+        "min_remaining_wall_mm": 40.0462
+      },
+      "checkpoint_id": "chk-000002-ee6b6190",
+      "checkpoint_chain_hash": "5d9aaa3b446aaa0359a4c1b524091d3528a137d815fa05dc6191a66ec1655f1e",
+      "checkpoint_scene_sha256": "8607c145934fe4496525dadbfc230177f6a935603280a7b855c8c5fab37fea6b"
+    },
+    {
+      "id": "02_crease",
+      "title": "2. Crease",
+      "category": "Sculpt",
+      "prompt": "sharp crease groove radius 6.5mm strength 90%, keep walls >= 1.2mm",
+      "compiled_kind": "crease",
+      "before_png": "tiles/02_crease_before.png",
+      "after_png": "tiles/02_crease_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 191,
+        "mean_delta_mm": 0.7654,
+        "max_delta_mm": 3.0865
+      },
+      "before_mesh_stats": {
+        "triangle_count": 5120,
+        "vertex_count": 2562,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          44.0
+        ],
+        "volume_cm3": 44.5057,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 43.9499,
+        "score": 0.986719
+      },
+      "after_mesh_stats": {
+        "triangle_count": 5120,
+        "vertex_count": 2562,
+        "bounds_mm": [
+          44.0,
+          43.487,
+          44.0
+        ],
+        "volume_cm3": 44.2102,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 27.1342,
+        "score": 0.986484
+      },
+      "volume_before_cm3": 44.5057,
+      "volume_after_cm3": 44.2102,
+      "volume_delta_cm3": -0.2955,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 27.1342,
+      "thin_wall_guard_probe": {
+        "plate_thickness_mm": 2.5,
+        "requested_depth_mm": 5.0,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 1.3395,
+        "clamped_verts": 16,
+        "guard_held": true
+      },
+      "metrics": {
+        "brush_kind": "crease",
+        "stroke_point_count": 4,
+        "mirrored_path_count": 1,
+        "symmetry": [],
+        "affected_verts": 191,
+        "mean_vertex_delta_mm": 0.7654,
+        "max_vertex_delta_mm": 3.0865,
+        "volume_delta_cm3": -0.2955,
+        "clamped_verts": 0,
+        "blocked_verts": 0,
+        "min_wall_floor_mm": 1.2,
+        "min_remaining_wall_mm": 27.1342
+      },
+      "checkpoint_id": "chk-000003-f7edb2be",
+      "checkpoint_chain_hash": "9a9fccaa817ebd5c61de5f5a37dd36ff867803ae61fe8857111e22a08ed8249c",
+      "checkpoint_scene_sha256": "73b2f5150143e81ebdf0daf45210293a8ba3a2c1365e686e154d9f4a2e789d97"
+    },
+    {
+      "id": "03_pinch",
+      "title": "3. Pinch",
+      "category": "Sculpt",
+      "prompt": "pinch sharpen ridge radius 7.5mm strength 90%, keep walls >= 1.2mm",
+      "compiled_kind": "pinch",
+      "before_png": "tiles/03_pinch_before.png",
+      "after_png": "tiles/03_pinch_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 524,
+        "mean_delta_mm": 0.3816,
+        "max_delta_mm": 0.9275
+      },
+      "before_mesh_stats": {
+        "triangle_count": 24300,
+        "vertex_count": 12152,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          12.363
+        ],
+        "volume_cm3": 15.4026,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 6.0,
+        "score": 1.0
+      },
+      "after_mesh_stats": {
+        "triangle_count": 24300,
+        "vertex_count": 12152,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          13.236
+        ],
+        "volume_cm3": 15.4987,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 6.0,
+        "score": 1.0
+      },
+      "volume_before_cm3": 15.4026,
+      "volume_after_cm3": 15.4987,
+      "volume_delta_cm3": 0.0961,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 6.0,
+      "thin_wall_guard_probe": {
+        "plate_thickness_mm": 2.5,
+        "requested_depth_mm": 5.0,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 2.5,
+        "clamped_verts": 0,
+        "guard_held": true
+      },
+      "metrics": {
+        "brush_kind": "pinch",
+        "stroke_point_count": 4,
+        "mirrored_path_count": 1,
+        "symmetry": [],
+        "affected_verts": 524,
+        "mean_vertex_delta_mm": 0.3816,
+        "max_vertex_delta_mm": 0.9275,
+        "volume_delta_cm3": 0.0961,
+        "clamped_verts": 0,
+        "blocked_verts": 0,
+        "min_wall_floor_mm": 1.2,
+        "min_remaining_wall_mm": 6.0
+      },
+      "checkpoint_id": "chk-000004-125aa503",
+      "checkpoint_chain_hash": "e3f650ca7699a4f32f8c0c8140064f445e37d47bd688573eb88480ade568acf0",
+      "checkpoint_scene_sha256": "b44d6539d58f6a5be081a5569d7abd43e0f4996437385cb282ebb18b9702026c"
+    },
+    {
+      "id": "04_inflate",
+      "title": "4. Inflate",
+      "category": "Sculpt",
+      "prompt": "inflate bulge radius 9.5mm strength 85%, keep walls >= 1.2mm",
+      "compiled_kind": "inflate",
+      "before_png": "tiles/04_inflate_before.png",
+      "after_png": "tiles/04_inflate_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 196,
+        "mean_delta_mm": 1.3295,
+        "max_delta_mm": 3.5379
+      },
+      "before_mesh_stats": {
+        "triangle_count": 5120,
+        "vertex_count": 2562,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          44.0
+        ],
+        "volume_cm3": 44.5057,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 43.9499,
+        "score": 0.986719
+      },
+      "after_mesh_stats": {
+        "triangle_count": 5120,
+        "vertex_count": 2562,
+        "bounds_mm": [
+          44.0,
+          47.466,
+          44.0
+        ],
+        "volume_cm3": 45.2257,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 39.7615,
+        "score": 0.986719
+      },
+      "volume_before_cm3": 44.5057,
+      "volume_after_cm3": 45.2257,
+      "volume_delta_cm3": 0.72,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 39.7615,
+      "thin_wall_guard_probe": {
+        "plate_thickness_mm": 2.5,
+        "requested_depth_mm": 5.0,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 2.5,
+        "clamped_verts": 0,
+        "guard_held": true
+      },
+      "metrics": {
+        "brush_kind": "inflate",
+        "stroke_point_count": 3,
+        "mirrored_path_count": 1,
+        "symmetry": [],
+        "affected_verts": 196,
+        "mean_vertex_delta_mm": 1.3295,
+        "max_vertex_delta_mm": 3.5379,
+        "volume_delta_cm3": 0.72,
+        "clamped_verts": 0,
+        "blocked_verts": 0,
+        "min_wall_floor_mm": 1.2,
+        "min_remaining_wall_mm": 39.7615
+      },
+      "checkpoint_id": "chk-000005-2f41a981",
+      "checkpoint_chain_hash": "f6f9484f6899bfbaceb5189742029809c86b5cd1426d365454af42da3a211e24",
+      "checkpoint_scene_sha256": "df63e6b12849112906ee9eaf8e65efaaf3bcd717e2b885f3021f5215483fe7b6"
+    },
+    {
+      "id": "05_flatten_scrape",
+      "title": "5. Flatten / Scrape",
+      "category": "Sculpt",
+      "prompt": "scrape flatten bumps radius 11mm strength 95%, keep walls >= 1.2mm",
+      "compiled_kind": "scrape",
+      "before_png": "tiles/05_flatten_scrape_before.png",
+      "after_png": "tiles/05_flatten_scrape_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 807,
+        "mean_delta_mm": 0.7632,
+        "max_delta_mm": 4.2232
+      },
+      "before_mesh_stats": {
+        "triangle_count": 24300,
+        "vertex_count": 12152,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          11.52
+        ],
+        "volume_cm3": 14.3113,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 3.1024,
+        "score": 1.0
+      },
+      "after_mesh_stats": {
+        "triangle_count": 24300,
+        "vertex_count": 12152,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          10.072
+        ],
+        "volume_cm3": 13.7238,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 5.1649,
+        "score": 1.0
+      },
+      "volume_before_cm3": 14.3113,
+      "volume_after_cm3": 13.7238,
+      "volume_delta_cm3": -0.5875,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 5.1649,
+      "thin_wall_guard_probe": {
+        "plate_thickness_mm": 2.5,
+        "requested_depth_mm": 5.0,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 1.2,
+        "clamped_verts": 44,
+        "guard_held": true
+      },
+      "metrics": {
+        "brush_kind": "scrape",
+        "stroke_point_count": 3,
+        "mirrored_path_count": 1,
+        "symmetry": [],
+        "affected_verts": 807,
+        "mean_vertex_delta_mm": 0.7632,
+        "max_vertex_delta_mm": 4.2232,
+        "volume_delta_cm3": -0.5875,
+        "clamped_verts": 0,
+        "blocked_verts": 0,
+        "min_wall_floor_mm": 1.2,
+        "min_remaining_wall_mm": 5.1649
+      },
+      "checkpoint_id": "chk-000006-3d371b16",
+      "checkpoint_chain_hash": "de582226d87b240762207ce46ff36fe427e701cc733678763d8e02bbf869f1be",
+      "checkpoint_scene_sha256": "cb50505b5124f13b545cc6652e6b7eae7a5591dffb5e1f3804300101b49164be"
+    },
+    {
+      "id": "06_smooth",
+      "title": "6. Smooth",
+      "category": "Sculpt",
+      "prompt": "smooth relax surface radius 13mm strength 95%, keep walls >= 1.2mm",
+      "compiled_kind": "smooth",
+      "before_png": "tiles/06_smooth_before.png",
+      "after_png": "tiles/06_smooth_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 978,
+        "mean_delta_mm": 0.0448,
+        "max_delta_mm": 0.3076
+      },
+      "before_mesh_stats": {
+        "triangle_count": 24300,
+        "vertex_count": 12152,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          11.52
+        ],
+        "volume_cm3": 14.3113,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 3.1024,
+        "score": 1.0
+      },
+      "after_mesh_stats": {
+        "triangle_count": 24300,
+        "vertex_count": 12152,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          11.24
+        ],
+        "volume_cm3": 14.3106,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 5.4188,
+        "score": 1.0
+      },
+      "volume_before_cm3": 14.3113,
+      "volume_after_cm3": 14.3106,
+      "volume_delta_cm3": -0.0007,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 5.4188,
+      "thin_wall_guard_probe": {
+        "plate_thickness_mm": 2.5,
+        "requested_depth_mm": 5.0,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 2.4999,
+        "clamped_verts": 0,
+        "guard_held": true
+      },
+      "metrics": {
+        "brush_kind": "smooth",
+        "stroke_point_count": 3,
+        "mirrored_path_count": 1,
+        "symmetry": [],
+        "affected_verts": 978,
+        "mean_vertex_delta_mm": 0.0448,
+        "max_vertex_delta_mm": 0.3076,
+        "volume_delta_cm3": -0.0007,
+        "clamped_verts": 0,
+        "blocked_verts": 0,
+        "min_wall_floor_mm": 1.2,
+        "min_remaining_wall_mm": 5.4188,
+        "roughness_before_mm": 0.11757,
+        "roughness_after_mm": 0.10536,
+        "roughness_reduction_pct": 10.39
+      },
+      "checkpoint_id": "chk-000007-1c997e7c",
+      "checkpoint_chain_hash": "53cf245261f567ffdd2c601348b4f272ae203d9b51f3935aa7cfdd137f7992aa",
+      "checkpoint_scene_sha256": "42822ec43f0b2116f2669b87737583d971db0d3f5bc79c39f9ae21361b71b3e4"
+    },
+    {
+      "id": "07_grab_drag",
+      "title": "7. Grab / Drag",
+      "category": "Sculpt",
+      "prompt": "grab drag pull crest radius 10mm strength 95%, keep walls >= 1.2mm",
+      "compiled_kind": "grab",
+      "before_png": "tiles/07_grab_drag_before.png",
+      "after_png": "tiles/07_grab_drag_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 140,
+        "mean_delta_mm": 4.503,
+        "max_delta_mm": 14.259
+      },
+      "before_mesh_stats": {
+        "triangle_count": 5120,
+        "vertex_count": 2562,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          44.0
+        ],
+        "volume_cm3": 44.5057,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 43.9499,
+        "score": 0.986719
+      },
+      "after_mesh_stats": {
+        "triangle_count": 5120,
+        "vertex_count": 2562,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          47.998
+        ],
+        "volume_cm3": 45.6485,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 5.992,
+        "score": 0.986719
+      },
+      "volume_before_cm3": 44.5057,
+      "volume_after_cm3": 45.6485,
+      "volume_delta_cm3": 1.1428,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 5.992,
+      "thin_wall_guard_probe": {
+        "plate_thickness_mm": 2.5,
+        "requested_depth_mm": 5.0,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 1.2,
+        "clamped_verts": 40,
+        "guard_held": true
+      },
+      "metrics": {
+        "brush_kind": "grab",
+        "stroke_point_count": 2,
+        "mirrored_path_count": 1,
+        "symmetry": [],
+        "affected_verts": 140,
+        "mean_vertex_delta_mm": 4.503,
+        "max_vertex_delta_mm": 14.259,
+        "volume_delta_cm3": 1.1428,
+        "clamped_verts": 0,
+        "blocked_verts": 0,
+        "min_wall_floor_mm": 1.2,
+        "min_remaining_wall_mm": 5.992
+      },
+      "checkpoint_id": "chk-000008-e8f644dc",
+      "checkpoint_chain_hash": "fb13245922c936cab9121fc592fd84d61b6882a44f4097b5c953683b4f7b5951",
+      "checkpoint_scene_sha256": "2ed55b0914bc144d93c37cf5d482d3e32557bcc3e95999ff89972d6d689aa536"
+    },
+    {
+      "id": "08_mask_thicken",
+      "title": "8. Mask + Thicken",
+      "category": "Sculpt",
+      "prompt": "mask and thicken armor plate radius 7.5mm strength 90%, keep walls >= 1.2mm",
+      "compiled_kind": "mask_thicken",
+      "before_png": "tiles/08_mask_thicken_before.png",
+      "after_png": "tiles/08_mask_thicken_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 530,
+        "mean_delta_mm": 1.1712,
+        "max_delta_mm": 2.6953
+      },
+      "before_mesh_stats": {
+        "triangle_count": 24300,
+        "vertex_count": 12152,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          8.199
+        ],
+        "volume_cm3": 14.3126,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 6.0,
+        "score": 1.0
+      },
+      "after_mesh_stats": {
+        "triangle_count": 24300,
+        "vertex_count": 12152,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          10.88
+        ],
+        "volume_cm3": 14.9112,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 6.0,
+        "score": 1.0
+      },
+      "volume_before_cm3": 14.3126,
+      "volume_after_cm3": 14.9112,
+      "volume_delta_cm3": 0.5986,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 6.0,
+      "thin_wall_guard_probe": {
+        "plate_thickness_mm": 2.5,
+        "requested_depth_mm": 5.0,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 2.5,
+        "clamped_verts": 0,
+        "guard_held": true
+      },
+      "metrics": {
+        "brush_kind": "mask_thicken",
+        "stroke_point_count": 3,
+        "mirrored_path_count": 1,
+        "symmetry": [],
+        "affected_verts": 530,
+        "mean_vertex_delta_mm": 1.1712,
+        "max_vertex_delta_mm": 2.6953,
+        "volume_delta_cm3": 0.5986,
+        "clamped_verts": 0,
+        "blocked_verts": 0,
+        "min_wall_floor_mm": 1.2,
+        "min_remaining_wall_mm": 6.0,
+        "masked_verts": 530,
+        "unmasked_max_disp_mm": 0.0
+      },
+      "checkpoint_id": "chk-000009-a0e0e954",
+      "checkpoint_chain_hash": "493d16f042edb3e5415759c081664d60f0d7ff35017ed061287ddb0d08b0ea95",
+      "checkpoint_scene_sha256": "4f51ba432ce90ffb333da2b6728fd4b5e38516c55a548946f5ad4091fb4b10b4"
+    },
+    {
+      "id": "09_symmetry_x",
+      "title": "9. Symmetry-X",
+      "category": "Sculpt",
+      "prompt": "clay build radius 6.5mm strength 90% with x-symmetry, keep walls >= 1.2mm",
+      "compiled_kind": "clay",
+      "before_png": "tiles/09_symmetry_x_before.png",
+      "after_png": "tiles/09_symmetry_x_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 252,
+        "mean_delta_mm": 1.32,
+        "max_delta_mm": 3.0795
+      },
+      "before_mesh_stats": {
+        "triangle_count": 5120,
+        "vertex_count": 2562,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          44.0
+        ],
+        "volume_cm3": 44.5057,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 43.9499,
+        "score": 0.986719
+      },
+      "after_mesh_stats": {
+        "triangle_count": 5120,
+        "vertex_count": 2562,
+        "bounds_mm": [
+          44.0,
+          44.208,
+          44.0
+        ],
+        "volume_cm3": 45.327,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 37.3706,
+        "score": 0.986055
+      },
+      "volume_before_cm3": 44.5057,
+      "volume_after_cm3": 45.327,
+      "volume_delta_cm3": 0.8213,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 37.3706,
+      "thin_wall_guard_probe": {
+        "plate_thickness_mm": 2.5,
+        "requested_depth_mm": 5.0,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 2.5,
+        "clamped_verts": 0,
+        "guard_held": true
+      },
+      "metrics": {
+        "brush_kind": "clay",
+        "stroke_point_count": 3,
+        "mirrored_path_count": 2,
+        "symmetry": [
+          "X"
+        ],
+        "affected_verts": 252,
+        "mean_vertex_delta_mm": 1.32,
+        "max_vertex_delta_mm": 3.0795,
+        "volume_delta_cm3": 0.8213,
+        "clamped_verts": 0,
+        "blocked_verts": 0,
+        "min_wall_floor_mm": 1.2,
+        "min_remaining_wall_mm": 37.3706,
+        "pos_x_moved_verts": 126,
+        "neg_x_moved_verts": 126
+      },
+      "checkpoint_id": "chk-000010-81c2f11c",
+      "checkpoint_chain_hash": "631c6ff3bc0891f69141f1b4f3ea252eeb420d6b44655e421076b4dcf31025ad",
+      "checkpoint_scene_sha256": "adfab3c9b60f5036e0e1a8eacf942f4a5d892ac6bacc56bcc7819a76f6eedcf3"
+    },
+    {
+      "id": "10_hollow_drain",
+      "title": "10. Hollow + Drain (Cutaway)",
+      "category": "Surgery",
+      "prompt": "hollow to 2.0mm wall with 3.5mm drain hole at base",
+      "compiled_kind": "hollow_drain",
+      "before_png": "tiles/10_hollow_drain_before.png",
+      "after_png": "tiles/10_hollow_drain_after.png",
+      "before_mesh_stats": {
+        "triangle_count": 1340,
+        "vertex_count": 672,
+        "bounds_mm": [
+          37.697,
+          37.697,
+          44.0
+        ],
+        "volume_cm3": 40.0021,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 18.574,
+        "score": 0.978507
+      },
+      "after_mesh_stats": {
+        "triangle_count": 2812,
+        "vertex_count": 1408,
+        "bounds_mm": [
+          37.697,
+          37.697,
+          44.0
+        ],
+        "volume_cm3": 11.5029,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 1.887,
+        "score": 0.977881
+      },
+      "volume_before_cm3": 40.0021,
+      "volume_after_cm3": 11.5029,
+      "volume_delta_cm3": -28.4992,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 1.887,
+      "metrics": {
+        "wall_mm": 2.0,
+        "drain_hole_diameter_mm": 3.5,
+        "drain_hole_count": 1,
+        "volume_before_cm3": 40.0021,
+        "volume_after_cm3": 11.5029,
+        "resin_saved_pct": 71.24,
+        "trapped_pocket_count": 0
+      },
+      "checkpoint_id": "chk-000011-12232e69",
+      "checkpoint_chain_hash": "f8bd92817ed594183aaf6cfc064813b8e52ba256ef998d41c356085cfad7d0ea",
+      "checkpoint_scene_sha256": "232f0b69ffed4fff171773039a719b64ae9c1b25139a2004f1f301d26e1ad9fe"
+    },
+    {
+      "id": "11_keyed_cut_peg",
+      "title": "11. Keyed Cut & Peg (Section)",
+      "category": "Surgery",
+      "prompt": "keyed cut at z=22mm with 6mm peg and 0.22mm clearance",
+      "compiled_kind": "keyed_cut_peg",
+      "before_png": "tiles/11_keyed_cut_peg_before.png",
+      "after_png": "tiles/11_keyed_cut_peg_after.png",
+      "before_mesh_stats": {
+        "triangle_count": 1340,
+        "vertex_count": 672,
+        "bounds_mm": [
+          37.697,
+          37.697,
+          44.0
+        ],
+        "volume_cm3": 40.0021,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 18.574,
+        "score": 0.978507
+      },
+      "after_mesh_stats": {
+        "triangle_count": 2280,
+        "manifold": true,
+        "watertight": true,
+        "min_wall_mm": 5.5266,
+        "score": 0.9861
+      },
+      "volume_before_cm3": 40.0021,
+      "volume_after_cm3": 39.9684,
+      "volume_delta_cm3": -0.0337,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 5.5266,
+      "metrics": {
+        "cut_plane_z_mm": 22.0,
+        "peg_diameter_mm": 6.0,
+        "socket_diameter_mm": 6.44,
+        "radial_clearance_mm": 0.22,
+        "peg_height_mm": 6.0,
+        "min_wall_after_mm": 5.5266
+      },
+      "checkpoint_id": "chk-000012-1db9f0e4",
+      "checkpoint_chain_hash": "55045dfbbebfcf5b0f5ef23130122db86f005580c0ed04d9fd6bb48a650c779b",
+      "checkpoint_scene_sha256": "75d21e5417f2a3380b301d98e0b15ed310294f9d9aa508f388cde5923d6007ce"
+    },
+    {
+      "id": "12_scar_heal",
+      "title": "12. Support-Scar Heal (Zoom)",
+      "category": "Surgery",
+      "prompt": "heal support scars radius 10mm",
+      "compiled_kind": "scar_heal",
+      "before_png": "tiles/12_scar_heal_before.png",
+      "after_png": "tiles/12_scar_heal_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 468,
+        "mean_delta_mm": 0.0413,
+        "max_delta_mm": 1.2507
+      },
+      "before_mesh_stats": {
+        "triangle_count": 24300,
+        "vertex_count": 12152,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          9.86
+        ],
+        "volume_cm3": 14.3163,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 6.0,
+        "score": 1.0
+      },
+      "after_mesh_stats": {
+        "triangle_count": 24300,
+        "vertex_count": 12152,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          8.609
+        ],
+        "volume_cm3": 14.3153,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 6.0,
+        "score": 1.0
+      },
+      "volume_before_cm3": 14.3163,
+      "volume_after_cm3": 14.3153,
+      "volume_delta_cm3": -0.001,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 6.0,
+      "metrics": {
+        "healed_vertices": 468,
+        "roughness_before_mm": 0.02575,
+        "roughness_after_mm": 0.00813,
+        "roughness_reduction_pct": 68.44
+      },
+      "checkpoint_id": "chk-000013-3b37bfa4",
+      "checkpoint_chain_hash": "0ffb24fb45b0c7bd6bf7032db552a94de068ffb3ec29e1a3eed7be086450be1b",
+      "checkpoint_scene_sha256": "e2853640511465dd2c4ae1b2ed49460e7ca149bbafd72cecb783603358cbb372"
+    },
+    {
+      "id": "13_inspector_repair",
+      "title": "13. Inspector Auto-Repair",
+      "category": "Surgery",
+      "prompt": "inspector auto-repair floating islands and open tears",
+      "compiled_kind": "inspector_repair",
+      "before_png": "tiles/13_inspector_repair_before.png",
+      "after_png": "tiles/13_inspector_repair_after.png",
+      "before_watertight": false,
+      "before_islands": 2,
+      "before_mesh_stats": {
+        "triangle_count": 474,
+        "vertex_count": 246,
+        "bounds_mm": [
+          52.418,
+          34.0,
+          35.2
+        ],
+        "volume_cm3": 19.7367,
+        "manifold": true,
+        "watertight": false,
+        "non_manifold_edges": 0,
+        "boundary_edges": 8,
+        "floating_island_count": 2,
+        "min_wall_mm": 6.726,
+        "score": 0.536287
+      },
+      "after_mesh_stats": {
+        "triangle_count": 320,
+        "vertex_count": 162,
+        "bounds_mm": [
+          34.0,
+          34.0,
+          34.0
+        ],
+        "volume_cm3": 19.8829,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 33.3964,
+        "score": 0.985938
+      },
+      "volume_before_cm3": 19.7367,
+      "volume_after_cm3": 19.8829,
+      "volume_delta_cm3": 0.1462,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 33.3964,
+      "metrics": {
+        "removed_islands": 2,
+        "removed_loose_verts": 0,
+        "filled_boundary_edges": 8
+      },
+      "checkpoint_id": "chk-000014-d9ef38fb",
+      "checkpoint_chain_hash": "9bf72931b728dc6d0352a9fce8617a0932c9f3dcc5fbabb92ad747a3503bf198",
+      "checkpoint_scene_sha256": "4928a9f6a639b39c574bee38e5f15f1a6e9330ac1b5631186195650dd07747fc"
+    },
+    {
+      "id": "14_kitbash_stamp",
+      "title": "14. Kitbash Stamp-Weld",
+      "category": "Surgery",
+      "prompt": "kitbash stamp spike stud radius 4.5mm",
+      "compiled_kind": "kitbash_stamp",
+      "before_png": "tiles/14_kitbash_stamp_before.png",
+      "after_png": "tiles/14_kitbash_stamp_after.png",
+      "before_mesh_stats": {
+        "triangle_count": 1280,
+        "vertex_count": 642,
+        "bounds_mm": [
+          40.0,
+          40.0,
+          40.0
+        ],
+        "volume_cm3": 33.2215,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 39.8189,
+        "score": 0.986328
+      },
+      "after_mesh_stats": {
+        "triangle_count": 1634,
+        "vertex_count": 819,
+        "bounds_mm": [
+          40.0,
+          42.37,
+          40.0
+        ],
+        "volume_cm3": 33.515,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 3.09,
+        "score": 0.987576
+      },
+      "volume_before_cm3": 33.2215,
+      "volume_after_cm3": 33.515,
+      "volume_delta_cm3": 0.2935,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 3.09,
+      "metrics": {
+        "primitives_welded": [
+          "spike_stud",
+          "boss_rivet",
+          "lug_bracket"
+        ],
+        "component_count": 1
+      },
+      "checkpoint_id": "chk-000017-5b00e639",
+      "checkpoint_chain_hash": "ac6ee3bcc0027a2638a74d3fda4f62418c9d4f15e64ae54501147e7980058511",
+      "checkpoint_scene_sha256": "922433208b2fcfe5850122e122d3a83742ea50a7269b9d62d1b3aabcda563272"
+    },
+    {
+      "id": "15_masked_trellis_weld",
+      "title": "15. Masked TRELLIS Weld (Dry-Run Worker)",
+      "category": "Surgery",
+      "execution_backend": "local_trellis_server_dry_run_http_loopback_0_gpus",
+      "prompt": "masked trellis grow gothic crest detail",
+      "compiled_kind": "masked_trellis_weld",
+      "before_png": "tiles/15_masked_trellis_weld_before.png",
+      "after_png": "tiles/15_masked_trellis_weld_after.png",
+      "before_mesh_stats": {
+        "triangle_count": 1340,
+        "vertex_count": 672,
+        "bounds_mm": [
+          33.65,
+          33.65,
+          26.0
+        ],
+        "volume_cm3": 18.8754,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 22.2912,
+        "score": 0.978209
+      },
+      "after_mesh_stats": {
+        "triangle_count": 1398,
+        "vertex_count": 701,
+        "bounds_mm": [
+          33.65,
+          33.65,
+          39.44
+        ],
+        "volume_cm3": 19.7996,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 11.0457,
+        "score": 0.979113
+      },
+      "volume_before_cm3": 18.8754,
+      "volume_after_cm3": 19.7996,
+      "volume_delta_cm3": 0.9242,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 11.0457,
+      "metrics": {
+        "trellis_checkpoint_id": "chk-000018-d060d84d",
+        "trellis_asset_sha256": "d689dba1727bf0a12b0cf0671c2d22b3e0e34a5ae3752b26c948f021d8f06bd0",
+        "trellis_attempts": 1,
+        "dry_run": true,
+        "volume_delta_cm3": 0.9242
+      },
+      "checkpoint_id": "chk-000019-39ea281d",
+      "checkpoint_chain_hash": "003bc7dcf7711aaf6343ba50ea03b8b6cb1b148484f364c0772a88a2363a8f00",
+      "checkpoint_scene_sha256": "294e8984c17257af8ff30b4e8c17fb8d1bbfe8cc45eddd8f4bc6020d55c3902e"
+    },
+    {
+      "id": "16_prompt_alpha_stamp",
+      "title": "16. Prompt-to-Alpha Stamp (Mock IPC Server)",
+      "category": "Alpha",
+      "execution_backend": "local_mock_ipc_http_server_0_gpus",
+      "prompt": "make my brush a stamp alpha of overlapping dragon scales, keep walls >= 1.2mm",
+      "compiled_kind": "sculpt_alpha",
+      "before_png": "tiles/16_prompt_alpha_stamp_before.png",
+      "after_png": "tiles/16_prompt_alpha_stamp_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 867,
+        "mean_delta_mm": 0.5162,
+        "max_delta_mm": 2.1569
+      },
+      "before_mesh_stats": {
+        "triangle_count": 28812,
+        "vertex_count": 14408,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          8.199
+        ],
+        "volume_cm3": 14.3129,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 6.0,
+        "score": 1.0
+      },
+      "after_mesh_stats": {
+        "triangle_count": 28812,
+        "vertex_count": 14408,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          10.263
+        ],
+        "volume_cm3": 14.6679,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 6.0,
+        "score": 1.0
+      },
+      "volume_before_cm3": 14.3129,
+      "volume_after_cm3": 14.6679,
+      "volume_delta_cm3": 0.355,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 6.0,
+      "metrics": {
+        "alpha_id": "overlapping_dragon_scales_stamp_e5a2a26e19",
+        "alpha_sha256": "e5a2a26e191b5ec11eb503f4381a1f40f5ff2889c3116390613c651c8c65313d",
+        "alpha_mode": "stamp",
+        "alpha_midlevel": 0.0,
+        "affected_verts": 864,
+        "clamped_verts": 0,
+        "border_verts_checked": 496,
+        "max_border_displacement_mm": 0.0,
+        "max_interior_displacement_mm": 2.1569,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 6.0,
+        "border_max_error": 0.0,
+        "unique_u16_levels": 9751,
+        "brush_bind": {
+          "brush_name": "AtlasMatrixStamp",
+          "texture_name": "AtlasAlphaTex_overlapping_dragon_scale",
+          "image_name": "overlapping_dragon_scales_stamp_e5a2a26e19_16bit.png",
+          "colorspace": "Non-Color",
+          "bit_depth": 16,
+          "map_mode": "VIEW_PLANE",
+          "stroke_method": "ANCHORED",
+          "use_rake": false,
+          "sample_bias": -0.0
+        }
+      },
+      "checkpoint_id": "chk-000021-d4b0c58c",
+      "checkpoint_chain_hash": "fb501fa030534036d475357736723a8c3aa5919bbf771a6a4050f819b0db79b4",
+      "checkpoint_scene_sha256": "076b18cba743e93beaaee88e41126fb2f4623629506d7471de568206e602cb30"
+    },
+    {
+      "id": "17_seamless_alpha_rake",
+      "title": "17. Seamless Alpha Rake (Mock IPC Server)",
+      "category": "Alpha",
+      "execution_backend": "local_mock_ipc_http_server_0_gpus",
+      "prompt": "make my brush a seamless rake tile alpha of battle-damaged chainmail, keep walls >= 1.2mm",
+      "compiled_kind": "sculpt_alpha_rake",
+      "before_png": "tiles/17_seamless_alpha_rake_before.png",
+      "after_png": "tiles/17_seamless_alpha_rake_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 1110,
+        "mean_delta_mm": 0.2957,
+        "max_delta_mm": 1.7534
+      },
+      "before_mesh_stats": {
+        "triangle_count": 28812,
+        "vertex_count": 14408,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          8.199
+        ],
+        "volume_cm3": 14.3129,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 6.0,
+        "score": 1.0
+      },
+      "after_mesh_stats": {
+        "triangle_count": 28812,
+        "vertex_count": 14408,
+        "bounds_mm": [
+          44.055,
+          44.0,
+          9.68
+        ],
+        "volume_cm3": 14.5636,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 3.4862,
+        "score": 1.0
+      },
+      "volume_before_cm3": 14.3129,
+      "volume_after_cm3": 14.5636,
+      "volume_delta_cm3": 0.2507,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 3.4862,
+      "metrics": {
+        "alpha_id": "battle_damaged_chainmail_rake_8699670bd4",
+        "alpha_sha256": "8699670bd4a0cdedb9ceabb8aa2f8aa7939ad9199264223cb7921f04dfb0dd99",
+        "alpha_mode": "rake",
+        "stroke_length_mm": 40.533,
+        "tile_repeats": 5.07,
+        "affected_verts": 1100,
+        "clamped_verts": 153,
+        "max_displacement_mm": 1.7534,
+        "seam_max_diff": 0.0,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 3.4862,
+        "brush_bind": {
+          "brush_name": "AtlasMatrixRake",
+          "texture_name": "AtlasAlphaTex_battle_damaged_chainmail",
+          "image_name": "battle_damaged_chainmail_rake_8699670bd4_16bit.png",
+          "colorspace": "Non-Color",
+          "bit_depth": 16,
+          "map_mode": "TILED",
+          "stroke_method": "SPACE",
+          "use_rake": true,
+          "sample_bias": -0.0
+        }
+      },
+      "checkpoint_id": "chk-000023-a0044257",
+      "checkpoint_chain_hash": "7915f0ed8fff3584bc43225636c392af62ae9e2b0444cca2a1d28ecf42c4ca8c",
+      "checkpoint_scene_sha256": "47d6243d5560e71b2d1f9450700b6338057cdbce31264ea083aff840b7bb83c0"
+    },
+    {
+      "id": "18_photo_to_alpha",
+      "title": "18. Photo-to-Alpha (De-Lit)",
+      "category": "Alpha",
+      "prompt": "make brush alpha from photo directional_shadow_emblem_photo.png",
+      "compiled_kind": "sculpt_alpha_photo",
+      "before_png": "tiles/18_photo_to_alpha_before.png",
+      "after_png": "tiles/18_photo_to_alpha_after.png",
+      "vertex_deltas": {
+        "same_topology": true,
+        "moved_verts": 876,
+        "mean_delta_mm": 0.722,
+        "max_delta_mm": 2.1426
+      },
+      "before_mesh_stats": {
+        "triangle_count": 28812,
+        "vertex_count": 14408,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          8.199
+        ],
+        "volume_cm3": 14.3129,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 6.0,
+        "score": 1.0
+      },
+      "after_mesh_stats": {
+        "triangle_count": 28812,
+        "vertex_count": 14408,
+        "bounds_mm": [
+          44.0,
+          44.0,
+          10.156
+        ],
+        "volume_cm3": 14.823,
+        "manifold": true,
+        "watertight": true,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "floating_island_count": 0,
+        "min_wall_mm": 6.0,
+        "score": 1.0
+      },
+      "volume_before_cm3": 14.3129,
+      "volume_after_cm3": 14.823,
+      "volume_delta_cm3": 0.5101,
+      "manifold": true,
+      "watertight": true,
+      "min_wall_after_mm": 6.0,
+      "metrics": {
+        "alpha_id": "heraldic_crest_from_shadow_p_stamp_5dadb55094",
+        "alpha_sha256": "5dadb55094c44f6d2af8d3bc10b990654fd7eeef3acd0fcd704ccef9800e42ce",
+        "alpha_mode": "stamp",
+        "alpha_midlevel": 0.0,
+        "affected_verts": 876,
+        "clamped_verts": 0,
+        "border_verts_checked": 496,
+        "max_border_displacement_mm": 0.0,
+        "max_interior_displacement_mm": 2.1426,
+        "min_wall_floor_mm": 1.2,
+        "min_wall_after_mm": 6.0,
+        "shadow_gradient_before": 0.5441,
+        "shadow_gradient_after": 0.1304,
+        "shadow_gradient_reduction_pct": 76.04,
+        "border_max_error": 0.0,
+        "photo_path": "directional_shadow_emblem_photo.png",
+        "brush_bind": {
+          "brush_name": "AtlasMatrixPhoto",
+          "texture_name": "AtlasAlphaTex_heraldic_crest_from_shad",
+          "image_name": "heraldic_crest_from_shadow_p_stamp_5dadb55094_16bit.png",
+          "colorspace": "Non-Color",
+          "bit_depth": 16,
+          "map_mode": "VIEW_PLANE",
+          "stroke_method": "ANCHORED",
+          "use_rake": false,
+          "sample_bias": -0.0
+        }
+      },
+      "checkpoint_id": "chk-000025-311ef4e5",
+      "checkpoint_chain_hash": "79d886a7f820fc55a99dbc422a1cb852aa43e7e1b6b8cb3f74f4b53416b7ebbd",
+      "checkpoint_scene_sha256": "bca997b9e75fa3462ddcc9650fd61a7aaa0bcb175e520eff25c843e4673c0aca"
+    }
+  ],
+  "uncertainty_forking": {
+    "explicit_fast_paths": [
+      {
+        "assessment": {
+          "prompt": "hollow 2mm with 3mm drain holes",
+          "confidence": 0.99,
+          "should_fork": false,
+          "threshold": 0.85,
+          "explicit_cues": [
+            "hollow",
+            "drain"
+          ],
+          "ambiguous_cues": [],
+          "contradiction_cues": [],
+          "numeric_param_count": 2,
+          "reason": "high-confidence explicit tool command (0.99 >= 0.85)"
+        },
+        "forked": false,
+        "candidate_count": 1,
+        "candidates": [
+          {
+            "slot": "A",
+            "label": "Direct: hollow_drain",
+            "mechanism_family": "surgery_or_trellis",
+            "rationale": "high-confidence explicit tool command (0.99 >= 0.85)",
+            "program": {
+              "brush_kind": "hollow_drain",
+              "raw_prompt": "hollow 2mm with 3mm drain holes",
+              "radius_mm": 6.0,
+              "strength": 0.55,
+              "falloff": "SMOOTH",
+              "symmetry": [],
+              "min_wall_floor_mm": 1.2,
+              "wall_mm": 2.0,
+              "drain_hole_diameter_mm": 3.0,
+              "cut_plane_z_mm": null,
+              "cut_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "peg_diameter_mm": 6.0,
+              "peg_height_mm": 5.0,
+              "clearance_mm": 0.22,
+              "stamp_primitive": "boss_rivet",
+              "trellis_prompt": "",
+              "overlay_modes": [],
+              "alpha_prompt": "",
+              "alpha_photo_path": "",
+              "alpha_mode": "stamp",
+              "alpha_midlevel": 0.0,
+              "alpha_mapping": "ANCHORED"
+            },
+            "secondary_program": null,
+            "inward": false,
+            "depth_mm": 2.0
+          }
+        ],
+        "selector_actions": [
+          "pick_A",
+          "discard"
+        ]
+      },
+      {
+        "assessment": {
+          "prompt": "smooth brush radius 6mm, keep walls >= 1.2mm",
+          "confidence": 0.99,
+          "should_fork": false,
+          "threshold": 0.85,
+          "explicit_cues": [
+            "smooth"
+          ],
+          "ambiguous_cues": [],
+          "contradiction_cues": [],
+          "numeric_param_count": 2,
+          "reason": "high-confidence explicit tool command (0.99 >= 0.85)"
+        },
+        "forked": false,
+        "candidate_count": 1,
+        "candidates": [
+          {
+            "slot": "A",
+            "label": "Direct: smooth",
+            "mechanism_family": "geometry_sculpt",
+            "rationale": "high-confidence explicit tool command (0.99 >= 0.85)",
+            "program": {
+              "brush_kind": "smooth",
+              "raw_prompt": "smooth brush radius 6mm, keep walls >= 1.2mm",
+              "radius_mm": 6.0,
+              "strength": 0.55,
+              "falloff": "SMOOTH",
+              "symmetry": [],
+              "min_wall_floor_mm": 1.2,
+              "wall_mm": 2.0,
+              "drain_hole_diameter_mm": 3.0,
+              "cut_plane_z_mm": null,
+              "cut_normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "peg_diameter_mm": 6.0,
+              "peg_height_mm": 5.0,
+              "clearance_mm": 0.22,
+              "stamp_primitive": "boss_rivet",
+              "trellis_prompt": "",
+              "overlay_modes": [],
+              "alpha_prompt": "",
+              "alpha_photo_path": "",
+              "alpha_mode": "stamp",
+              "alpha_midlevel": 0.0,
+              "alpha_mapping": "ANCHORED"
+            },
+            "secondary_program": null,
+            "inward": false,
+            "depth_mm": 2.0
+          }
+        ],
+        "selector_actions": [
+          "pick_A",
+          "discard"
+        ]
+      }
+    ],
+    "weird_prompt_count": 5,
+    "weird_prompts": [
+      {
+        "id": "w1_melted_wax",
+        "prompt": "melted gothic wax dripping off rusty iron",
+        "confidence": 0.1,
+        "forked": true,
+        "reason": "ambiguous/weird prompt (0.10 < 0.85): poetic/material cues=['melted', 'gothic', 'wax', 'dripping']; tension/contradiction=['dripping off']; no single explicit Blender operator named",
+        "before_png": "swatches/w1_melted_wax_before.png",
+        "candidates": [
+          {
+            "slot": "A",
+            "label": "A: Sculpt Combo (Inflate Bulge + Drip Drag)",
+            "mechanism_family": "geometry_sculpt",
+            "rationale": "Swollen wax pool buildup dragged downward into molten drip lobes",
+            "swatch_png": "swatches/w1_melted_wax_cand_A.png",
+            "vertex_deltas": {
+              "same_topology": true,
+              "moved_verts": 568,
+              "mean_delta_mm": 1.296,
+              "max_delta_mm": 3.6832
+            },
+            "volume_delta_cm3": 1.0122,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 6.0
+          },
+          {
+            "slot": "B",
+            "label": "B: 16-bit Alpha (Seamless Rake)",
+            "mechanism_family": "sculpt_alpha",
+            "rationale": "Synthesizes 16-bit rake surface relief heightfield (midlevel=0.5) with wall guard >=1.2mm",
+            "swatch_png": "swatches/w1_melted_wax_cand_B.png",
+            "vertex_deltas": {
+              "same_topology": true,
+              "moved_verts": 1003,
+              "mean_delta_mm": 0.3682,
+              "max_delta_mm": 1.1865
+            },
+            "volume_delta_cm3": -0.3991,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 1.5708
+          },
+          {
+            "slot": "C",
+            "label": "C: Kitbash Weld (Manifold Spike/Barnacle Cluster)",
+            "mechanism_family": "surgery_or_trellis",
+            "rationale": "Exact Manifold boolean-welded 3D spike_stud structural geometry (also swappable with Local TRELLIS Weld)",
+            "swatch_png": "swatches/w1_melted_wax_cand_C.png",
+            "vertex_deltas": {
+              "same_topology": false,
+              "moved_verts": 8512,
+              "mean_delta_mm": null,
+              "max_delta_mm": null
+            },
+            "volume_delta_cm3": 0.4388,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 1.8101
+          }
+        ],
+        "blend_AB": {
+          "ok": true,
+          "swatch_png": "swatches/w1_melted_wax_blend_AB.png",
+          "volume_delta_cm3": 0.6199,
+          "manifold": true,
+          "watertight": true
+        },
+        "discard_rollback_proof": {
+          "action": "discard",
+          "ok": true,
+          "restored_exact": true,
+          "mesh_untouched": true,
+          "before_sha256": "c25e7e11d3ff153a6f965e7cbaf55b015237632471d23d5ca747d0959a70b127",
+          "after_sha256": "c25e7e11d3ff153a6f965e7cbaf55b015237632471d23d5ca747d0959a70b127",
+          "after_audit": {
+            "object_name": "w1_melted_wax_discard_test",
+            "manifold": true,
+            "watertight": true,
+            "non_manifold_edges": 0,
+            "boundary_edges": 0,
+            "non_manifold_verts": 0,
+            "zero_area_faces": 0,
+            "component_count": 1,
+            "floating_island_count": 0,
+            "triangle_count": 13068,
+            "vertex_count": 6536,
+            "edge_count": 19602,
+            "bounds_m": [
+              0.044,
+              0.044,
+              0.008198
+            ],
+            "bounds_mm": [
+              44.0,
+              44.0,
+              8.198
+            ],
+            "z_min_mm": 0.0,
+            "volume_cm3": 14.3114,
+            "min_wall_mm": 6.0,
+            "p05_wall_mm": 6.8674,
+            "wall_sample_count": 2178,
+            "thin_wall_face_count": 0,
+            "thin_wall_face_ratio": 0.0,
+            "overhang_face_ratio": 0.0,
+            "score": 1.0,
+            "geometry_sha256": "c25e7e11d3ff153a6f965e7cbaf55b015237632471d23d5ca747d0959a70b127"
+          }
+        }
+      },
+      {
+        "id": "w2_cyber_organic",
+        "prompt": "make it chunky cyber-organic for 28mm",
+        "confidence": 0.142,
+        "forked": true,
+        "reason": "ambiguous/weird prompt (0.14 < 0.85): poetic/material cues=['chunky', 'cyber', 'organic']; tension/contradiction=['cyber-organic']; no single explicit Blender operator named",
+        "before_png": "swatches/w2_cyber_organic_before.png",
+        "candidates": [
+          {
+            "slot": "A",
+            "label": "A: Sculpt Combo (Mask+Thicken + Bevel Flatten)",
+            "mechanism_family": "geometry_sculpt",
+            "rationale": "Heroic 28mm chunky armor plate extrusion with crisply planed cyber facets",
+            "swatch_png": "swatches/w2_cyber_organic_cand_A.png",
+            "vertex_deltas": {
+              "same_topology": true,
+              "moved_verts": 572,
+              "mean_delta_mm": 0.7513,
+              "max_delta_mm": 1.6559
+            },
+            "volume_delta_cm3": 0.6108,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 6.0
+          },
+          {
+            "slot": "B",
+            "label": "B: 16-bit Alpha (Seamless Rake)",
+            "mechanism_family": "sculpt_alpha",
+            "rationale": "Synthesizes 16-bit rake surface relief heightfield (midlevel=0.0) with wall guard >=1.2mm",
+            "swatch_png": "swatches/w2_cyber_organic_cand_B.png",
+            "vertex_deltas": {
+              "same_topology": true,
+              "moved_verts": 905,
+              "mean_delta_mm": 0.575,
+              "max_delta_mm": 2.206
+            },
+            "volume_delta_cm3": 0.7284,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 1.4483
+          },
+          {
+            "slot": "C",
+            "label": "C: Kitbash Weld (Manifold Cyber Armor Lugs)",
+            "mechanism_family": "surgery_or_trellis",
+            "rationale": "Exact Manifold boolean-welded 3D lug_bracket structural geometry (also swappable with Local TRELLIS Weld)",
+            "swatch_png": "swatches/w2_cyber_organic_cand_C.png",
+            "vertex_deltas": {
+              "same_topology": false,
+              "moved_verts": 8402,
+              "mean_delta_mm": null,
+              "max_delta_mm": null
+            },
+            "volume_delta_cm3": 0.8218,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 2.64
+          }
+        ],
+        "blend_AB": {
+          "ok": true,
+          "swatch_png": "swatches/w2_cyber_organic_blend_AB.png",
+          "volume_delta_cm3": 1.3622,
+          "manifold": true,
+          "watertight": true
+        },
+        "discard_rollback_proof": null
+      },
+      {
+        "id": "w3_beat_up_cape",
+        "prompt": "beat up the cape dramatically",
+        "confidence": 0.2124,
+        "forked": true,
+        "reason": "ambiguous/weird prompt (0.21 < 0.85): poetic/material cues=['beat up', 'dramatically']; no single explicit Blender operator named",
+        "before_png": "swatches/w3_beat_up_cape_before.png",
+        "candidates": [
+          {
+            "slot": "A",
+            "label": "A: Sculpt Combo (Crease + Tattered Grab)",
+            "mechanism_family": "geometry_sculpt",
+            "rationale": "Deep battle-damage creases plus directional cloth tatter pull (wall-guarded >=1.2mm)",
+            "swatch_png": "swatches/w3_beat_up_cape_cand_A.png",
+            "vertex_deltas": {
+              "same_topology": true,
+              "moved_verts": 412,
+              "mean_delta_mm": 0.6123,
+              "max_delta_mm": 2.6916
+            },
+            "volume_delta_cm3": -0.1038,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 6.0
+          },
+          {
+            "slot": "B",
+            "label": "B: 16-bit Alpha (Seamless Rake)",
+            "mechanism_family": "sculpt_alpha",
+            "rationale": "Synthesizes 16-bit rake surface relief heightfield (midlevel=0.5) with wall guard >=1.2mm",
+            "swatch_png": "swatches/w3_beat_up_cape_cand_B.png",
+            "vertex_deltas": {
+              "same_topology": true,
+              "moved_verts": 855,
+              "mean_delta_mm": 0.2378,
+              "max_delta_mm": 1.1992
+            },
+            "volume_delta_cm3": -0.0252,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 1.2215
+          },
+          {
+            "slot": "C",
+            "label": "C: Kitbash Weld (Manifold Relief Studs)",
+            "mechanism_family": "surgery_or_trellis",
+            "rationale": "Exact Manifold boolean-welded 3D boss_rivet structural geometry (also swappable with Local TRELLIS Weld)",
+            "swatch_png": "swatches/w3_beat_up_cape_cand_C.png",
+            "vertex_deltas": {
+              "same_topology": false,
+              "moved_verts": 8406,
+              "mean_delta_mm": null,
+              "max_delta_mm": null
+            },
+            "volume_delta_cm3": 0.4432,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 1.6711
+          }
+        ],
+        "blend_AB": {
+          "ok": true,
+          "swatch_png": "swatches/w3_beat_up_cape_blend_AB.png",
+          "volume_delta_cm3": -0.1269,
+          "manifold": true,
+          "watertight": true
+        },
+        "discard_rollback_proof": null
+      },
+      {
+        "id": "w4_squish_crispy",
+        "prompt": "squish like old clay but keep armor crispy",
+        "confidence": 0.3875,
+        "forked": true,
+        "reason": "ambiguous/weird prompt (0.39 < 0.85): poetic/material cues=['squish', 'crispy']; tension/contradiction=['but']",
+        "before_png": "swatches/w4_squish_crispy_before.png",
+        "candidates": [
+          {
+            "slot": "A",
+            "label": "A: Sculpt Combo (Clay + Pinch Edge)",
+            "mechanism_family": "geometry_sculpt",
+            "rationale": "Soft organic clay volume build paired with sharp pinch ridge to keep armor edges crisp",
+            "swatch_png": "swatches/w4_squish_crispy_cand_A.png",
+            "vertex_deltas": {
+              "same_topology": true,
+              "moved_verts": 468,
+              "mean_delta_mm": 0.6675,
+              "max_delta_mm": 1.5935
+            },
+            "volume_delta_cm3": 0.4271,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 6.0
+          },
+          {
+            "slot": "B",
+            "label": "B: 16-bit Alpha (Zero-Border Stamp)",
+            "mechanism_family": "sculpt_alpha",
+            "rationale": "Synthesizes 16-bit stamp surface relief heightfield (midlevel=0.5) with wall guard >=1.2mm",
+            "swatch_png": "swatches/w4_squish_crispy_cand_B.png",
+            "vertex_deltas": {
+              "same_topology": true,
+              "moved_verts": 349,
+              "mean_delta_mm": 0.2974,
+              "max_delta_mm": 1.0409
+            },
+            "volume_delta_cm3": 0.104,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 6.0
+          },
+          {
+            "slot": "C",
+            "label": "C: Kitbash Weld (Manifold Cyber Armor Lugs)",
+            "mechanism_family": "surgery_or_trellis",
+            "rationale": "Exact Manifold boolean-welded 3D lug_bracket structural geometry (also swappable with Local TRELLIS Weld)",
+            "swatch_png": "swatches/w4_squish_crispy_cand_C.png",
+            "vertex_deltas": {
+              "same_topology": false,
+              "moved_verts": 8316,
+              "mean_delta_mm": null,
+              "max_delta_mm": null
+            },
+            "volume_delta_cm3": 0.576,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 5.7033
+          }
+        ],
+        "blend_AB": {
+          "ok": true,
+          "swatch_png": "swatches/w4_squish_crispy_blend_AB.png",
+          "volume_delta_cm3": 0.5252,
+          "manifold": true,
+          "watertight": true
+        },
+        "discard_rollback_proof": null
+      },
+      {
+        "id": "w5_eldritch_barnacles",
+        "prompt": "corrupted eldritch barnacles creeping over ancient bronze",
+        "confidence": 0.1,
+        "forked": true,
+        "reason": "ambiguous/weird prompt (0.10 < 0.85): poetic/material cues=['eldritch', 'barnacle', 'creeping', 'ancient']; tension/contradiction=['creeping over']; no single explicit Blender operator named",
+        "before_png": "swatches/w5_eldritch_barnacles_before.png",
+        "candidates": [
+          {
+            "slot": "A",
+            "label": "A: Sculpt Combo (Inflate + Crease Relief)",
+            "mechanism_family": "geometry_sculpt",
+            "rationale": "Organic swollen volume accented by sharp carved relief seams",
+            "swatch_png": "swatches/w5_eldritch_barnacles_cand_A.png",
+            "vertex_deltas": {
+              "same_topology": true,
+              "moved_verts": 387,
+              "mean_delta_mm": 0.4974,
+              "max_delta_mm": 0.9261
+            },
+            "volume_delta_cm3": 0.2664,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 6.0
+          },
+          {
+            "slot": "B",
+            "label": "B: 16-bit Alpha (Seamless Rake)",
+            "mechanism_family": "sculpt_alpha",
+            "rationale": "Synthesizes 16-bit rake surface relief heightfield (midlevel=0.5) with wall guard >=1.2mm",
+            "swatch_png": "swatches/w5_eldritch_barnacles_cand_B.png",
+            "vertex_deltas": {
+              "same_topology": true,
+              "moved_verts": 839,
+              "mean_delta_mm": 0.2776,
+              "max_delta_mm": 1.1694
+            },
+            "volume_delta_cm3": 0.0601,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 1.6332
+          },
+          {
+            "slot": "C",
+            "label": "C: Kitbash Weld (Manifold Spike/Barnacle Cluster)",
+            "mechanism_family": "surgery_or_trellis",
+            "rationale": "Exact Manifold boolean-welded 3D spike_stud structural geometry (also swappable with Local TRELLIS Weld)",
+            "swatch_png": "swatches/w5_eldritch_barnacles_cand_C.png",
+            "vertex_deltas": {
+              "same_topology": false,
+              "moved_verts": 8540,
+              "mean_delta_mm": null,
+              "max_delta_mm": null
+            },
+            "volume_delta_cm3": 0.1991,
+            "manifold": true,
+            "watertight": true,
+            "min_wall_after_mm": 1.8027
+          }
+        ],
+        "blend_AB": {
+          "ok": true,
+          "swatch_png": "swatches/w5_eldritch_barnacles_blend_AB.png",
+          "volume_delta_cm3": 0.3279,
+          "manifold": true,
+          "watertight": true
+        },
+        "discard_rollback_proof": null
+      }
+    ],
+    "trellis_plan_forking": {
+      "explicit_fast_path": {
+        "prompt": "solid 75mm upright flat base manifold humanoid knight wall >= 1.2mm",
+        "confidence": 0.99,
+        "forked": false,
+        "threshold": 0.85,
+        "hypothesis_count": 1,
+        "reason": "explicit 3D build specification (0.99 >= 0.85)",
+        "hypotheses": [
+          {
+            "slot": "A",
+            "style_family": "direct_spec",
+            "rationale": "Single unambiguous build specification",
+            "plan": {
+              "prompt": "solid 75mm upright flat base manifold humanoid knight wall >= 1.2mm",
+              "target_height_mm": 75.0,
+              "require_manifold": true,
+              "require_watertight": true,
+              "min_wall_mm": 1.2,
+              "max_triangles": 150000,
+              "flat_base": true,
+              "orientation_hint": "upright_z_up",
+              "silhouette_criteria": {
+                "min_views_ok": 6,
+                "min_visual_score": 0.65,
+                "min_height_ratio": 0.2,
+                "max_aspect_ratio": 8.0
+              },
+              "seed": 42,
+              "max_regen": 3,
+              "resolution": 512,
+              "decimation_target": 100000,
+              "remesh": false,
+              "has_reference_image": false,
+              "print_bound": true,
+              "require_rig_alignment": true,
+              "rig_template": "humanoid_a_pose"
+            }
+          }
+        ]
+      },
+      "weird_fork_1": {
+        "prompt": "melted gothic wax cathedral spider for 28mm",
+        "confidence": 0.24,
+        "forked": true,
+        "threshold": 0.85,
+        "hypothesis_count": 3,
+        "reason": "ambiguous/poetic mesh creation prompt (0.24 < 0.85, cues=['melted', 'gothic', 'wax'])",
+        "hypotheses": [
+          {
+            "slot": "A",
+            "style_family": "heroic_printable_solid",
+            "rationale": "Chunky print-safe miniature proportions (>=1.4mm walls)",
+            "plan": {
+              "prompt": "melted gothic wax cathedral spider for 28mm \u2014 heroic chunky resin-printable proportions, reinforced silhouettes, solid flat base",
+              "target_height_mm": 28.0,
+              "require_manifold": true,
+              "require_watertight": true,
+              "min_wall_mm": 1.4,
+              "max_triangles": 90000,
+              "flat_base": true,
+              "orientation_hint": "upright_z_up",
+              "silhouette_criteria": {
+                "min_views_ok": 6,
+                "min_visual_score": 0.65,
+                "min_height_ratio": 0.2,
+                "max_aspect_ratio": 8.0
+              },
+              "seed": 42,
+              "max_regen": 3,
+              "resolution": 512,
+              "decimation_target": 100000,
+              "remesh": false,
+              "has_reference_image": false,
+              "print_bound": true,
+              "require_rig_alignment": false,
+              "rig_template": null
+            }
+          },
+          {
+            "slot": "B",
+            "style_family": "high_detail_sculptural",
+            "rationale": "High-res sharp-detail sculptural interpretation",
+            "plan": {
+              "prompt": "melted gothic wax cathedral spider for 28mm \u2014 crisp high-frequency sculptural surface detail, sharp bevels, dramatic silhouette",
+              "target_height_mm": 28.0,
+              "require_manifold": true,
+              "require_watertight": true,
+              "min_wall_mm": 1.2,
+              "max_triangles": 150000,
+              "flat_base": true,
+              "orientation_hint": "upright_z_up",
+              "silhouette_criteria": {
+                "min_views_ok": 6,
+                "min_visual_score": 0.65,
+                "min_height_ratio": 0.2,
+                "max_aspect_ratio": 8.0
+              },
+              "seed": 143,
+              "max_regen": 3,
+              "resolution": 1024,
+              "decimation_target": 100000,
+              "remesh": false,
+              "has_reference_image": false,
+              "print_bound": true,
+              "require_rig_alignment": false,
+              "rig_template": null
+            }
+          },
+          {
+            "slot": "C",
+            "style_family": "rig_ready_modular",
+            "rationale": "Separated-appendage / rig-friendly modular silhouette",
+            "plan": {
+              "prompt": "melted gothic wax cathedral spider for 28mm \u2014 clean separated modular forms / A-pose rig-friendly silhouette with clear air gaps",
+              "target_height_mm": 28.0,
+              "require_manifold": true,
+              "require_watertight": true,
+              "min_wall_mm": 1.2,
+              "max_triangles": 120000,
+              "flat_base": true,
+              "orientation_hint": "upright_z_up",
+              "silhouette_criteria": {
+                "min_views_ok": 6,
+                "min_visual_score": 0.65,
+                "min_height_ratio": 0.2,
+                "max_aspect_ratio": 8.0
+              },
+              "seed": 245,
+              "max_regen": 3,
+              "resolution": 512,
+              "decimation_target": 100000,
+              "remesh": false,
+              "has_reference_image": false,
+              "print_bound": false,
+              "require_rig_alignment": false,
+              "rig_template": null
+            }
+          }
+        ]
+      },
+      "weird_fork_2": {
+        "prompt": "make it chunky cyber-organic relic",
+        "confidence": 0.05,
+        "forked": true,
+        "threshold": 0.85,
+        "hypothesis_count": 3,
+        "reason": "ambiguous/poetic mesh creation prompt (0.05 < 0.85, cues=['chunky', 'cyber-organic', 'cyber'])",
+        "hypotheses": [
+          {
+            "slot": "A",
+            "style_family": "heroic_printable_solid",
+            "rationale": "Chunky print-safe miniature proportions (>=1.4mm walls)",
+            "plan": {
+              "prompt": "make it chunky cyber-organic relic \u2014 heroic chunky resin-printable proportions, reinforced silhouettes, solid flat base",
+              "target_height_mm": 48.0,
+              "require_manifold": true,
+              "require_watertight": true,
+              "min_wall_mm": 1.4,
+              "max_triangles": 90000,
+              "flat_base": true,
+              "orientation_hint": "upright_z_up",
+              "silhouette_criteria": {
+                "min_views_ok": 6,
+                "min_visual_score": 0.65,
+                "min_height_ratio": 0.2,
+                "max_aspect_ratio": 8.0
+              },
+              "seed": 42,
+              "max_regen": 3,
+              "resolution": 512,
+              "decimation_target": 100000,
+              "remesh": false,
+              "has_reference_image": false,
+              "print_bound": true,
+              "require_rig_alignment": false,
+              "rig_template": null
+            }
+          },
+          {
+            "slot": "B",
+            "style_family": "high_detail_sculptural",
+            "rationale": "High-res sharp-detail sculptural interpretation",
+            "plan": {
+              "prompt": "make it chunky cyber-organic relic \u2014 crisp high-frequency sculptural surface detail, sharp bevels, dramatic silhouette",
+              "target_height_mm": 48.0,
+              "require_manifold": true,
+              "require_watertight": true,
+              "min_wall_mm": 1.2,
+              "max_triangles": 150000,
+              "flat_base": true,
+              "orientation_hint": "upright_z_up",
+              "silhouette_criteria": {
+                "min_views_ok": 6,
+                "min_visual_score": 0.65,
+                "min_height_ratio": 0.2,
+                "max_aspect_ratio": 8.0
+              },
+              "seed": 143,
+              "max_regen": 3,
+              "resolution": 1024,
+              "decimation_target": 100000,
+              "remesh": false,
+              "has_reference_image": false,
+              "print_bound": true,
+              "require_rig_alignment": false,
+              "rig_template": null
+            }
+          },
+          {
+            "slot": "C",
+            "style_family": "rig_ready_modular",
+            "rationale": "Separated-appendage / rig-friendly modular silhouette",
+            "plan": {
+              "prompt": "make it chunky cyber-organic relic \u2014 clean separated modular forms / A-pose rig-friendly silhouette with clear air gaps",
+              "target_height_mm": 48.0,
+              "require_manifold": true,
+              "require_watertight": true,
+              "min_wall_mm": 1.2,
+              "max_triangles": 120000,
+              "flat_base": true,
+              "orientation_hint": "upright_z_up",
+              "silhouette_criteria": {
+                "min_views_ok": 6,
+                "min_visual_score": 0.65,
+                "min_height_ratio": 0.2,
+                "max_aspect_ratio": 8.0
+              },
+              "seed": 245,
+              "max_regen": 3,
+              "resolution": 512,
+              "decimation_target": 100000,
+              "remesh": false,
+              "has_reference_image": false,
+              "print_bound": false,
+              "require_rig_alignment": false,
+              "rig_template": null
+            }
+          }
+        ]
+      }
+    }
+  },
+  "verified_ledger": {
+    "ok": true,
+    "errors": [],
+    "checkpoint_count": 74,
+    "head_checkpoint_id": "chk-000074-3af17585",
+    "head_chain_hash": "c0b9affd7ef9c635d10e5c2b200359c08a27f594285885361965fb8434cd384c"
+  },
+  "contact_sheets": {
+    "main_18_brush_sheet": "docs/screenshots/omni_brush_full_matrix_contact_sheet.png",
+    "main_18_brush_size_px": "1636x2040",
+    "main_18_brush_bytes": 1176875,
+    "main_18_brush_sha256": "31241cf6f02771b4dddb59c7617eca25e259daced7371f16ccd44d5775f08b51",
+    "weird_multicandidate_sheet": "docs/screenshots/weird_prompts_multicandidate_swatches.png",
+    "weird_multicandidate_size_px": "1224x1594",
+    "weird_multicandidate_bytes": 843020,
+    "weird_multicandidate_sha256": "cca99dcab4fddaaa68c95234a00d354ca98bf4b19c8fe10132ee877641b8c954"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "color": { "accent": { "primary": "#6FB3D9", "hover": "{color.sky.base}" } },
+  "type": { "family": { "ui": "Inter" } },
+  "keybinds": { "mode_toggle": "F11" },
+  "modes": { "default": "power_user" },
+  "layout": { "omni_input": { "max_width_px": 900 } }
+}

@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "atlas-verified-ledger/v1",
+  "title": "Atlas Forge Verified Ledger Monotonic Checkpoint Schema",
+  "description": "Append-only hash-chained checkpoint record aligned with atlas_ui_schema.json (ledger_strip.model.checkpoint_fields) and Godot by Atlas.",
+  "type": "object",
+  "required": [
+    "id",
+    "sequence",
+    "label",
+    "thumbnail",
+    "created_at",
+    "source_channel",
+    "verification",
+    "restored_from",
+    "scene_sha256",
+    "prev_hash",
+    "chain_hash"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^chk-[0-9]{6}-[0-9a-f]{8}$" },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "label": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "thumbnail": { "type": ["string", "null"], "description": "Relative path under .atlas_ledger/snapshots/<id>/thumb.png" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "source_channel": {
+      "type": "string",
+      "enum": ["voice", "text", "sketch", "reference", "trellis", "repair", "manual", "restore"]
+    },
+    "verification": {
+      "type": "string",
+      "enum": ["verified", "unverified", "failed"]
+    },
+    "restored_from": {
+      "type": ["string", "null"],
+      "description": "Null for linear advance from current tip; set to ancestor checkpoint id when acting from an earlier head."
+    },
+    "blend_path": { "type": ["string", "null"] },
+    "scene_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "prev_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "chain_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "snapshot_dir": { "type": "string" },
+    "action_count": { "type": "integer", "minimum": 0 },
+    "verification_report": {
+      "type": "object",
+      "properties": {
+        "manifold": { "type": "boolean" },
+        "watertight": { "type": "boolean" },
+        "non_manifold_edges": { "type": "integer", "minimum": 0 },
+        "boundary_edges": { "type": "integer", "minimum": 0 },
+        "non_manifold_verts": { "type": "integer", "minimum": 0 },
+        "zero_area_faces": { "type": "integer", "minimum": 0 },
+        "component_count": { "type": "integer", "minimum": 0 },
+        "floating_island_count": { "type": "integer", "minimum": 0 },
+        "triangle_count": { "type": "integer", "minimum": 0 },
+        "vertex_count": { "type": "integer", "minimum": 0 },
+        "bounds_mm": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "z_min_mm": { "type": "number" },
+        "volume_cm3": { "type": "number" },
+        "min_wall_mm": { "type": ["number", "null"] },
+        "thin_wall_face_count": { "type": "integer", "minimum": 0 },
+        "overhang_face_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "score": { "type": "number" },
+        "failure_reason": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

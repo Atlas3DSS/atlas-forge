@@ -1,0 +1,44 @@
+{
+  "checks": {
+    "creative_space_focuses_omni_without_playback": {
+      "ok": true,
+      "mode": "focused",
+      "is_animation_playing": false
+    },
+    "typed_text_captured": {
+      "ok": true,
+      "draft": "abc"
+    },
+    "escape_returns_idle": {
+      "ok": true,
+      "mode": "idle"
+    },
+    "x11_d_sketch_raycast_and_typed_brush": {
+      "ok": true,
+      "sketch_points_captured": 5,
+      "typed_draft": "/brush inflate radius 300mm",
+      "aim_source": "d_sketch_raycast",
+      "moved_vertices": 1,
+      "strokes_left_after_command": 0,
+      "last_op_reason": "Omni-Brush inflate (d_sketch_raycast): verified (chk-000002-684d34e5)"
+    },
+    "l_toggles_ledger": {
+      "ok": true,
+      "atlas_reveal_ledger": true
+    },
+    "ctrl_f10_power_user": {
+      "ok": true,
+      "areas": 4
+    },
+    "power_user_space_plays_animation": {
+      "ok": true,
+      "is_animation_playing": true
+    }
+  },
+  "binary_version_line": "Atlas Forge 5.2.5 LTS",
+  "renderer": "Xvfb + Mesa Vulkan Lavapipe",
+  "captured_at_utc": "2026-11-29T21:30:59Z",
+  "release_tarball_name": "atlas-forge-5.2.5-linux-x64.tar.gz",
+  "release_tarball_sha256": "2e445acb5fce1a8ef1fbe836f77f1788cb912fded3aea911c5aec75a6e19af72",
+  "all_checks_passed": true
+}

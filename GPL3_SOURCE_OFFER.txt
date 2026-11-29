@@ -1,0 +1,23 @@
+Atlas Forge 5.2.5 LTS — GPL-3.0-or-later Corresponding Source Offer
+===================================================================================
+
+This repository provides the complete corresponding source modifications over upstream
+Blender 5.2.5 LTS licensed under the GNU General Public License v3.0 or later (see LICENSE).
+
+Exact Corresponding Source Reproduction:
+  1. Upstream Blender repository : https://projects.blender.org/blender/blender.git
+  2. Pinned upstream tag         : v5.2.5
+  3. Pinned upstream commit      : 5f2fd03c4701bff02694e06c861d9a4658155710
+  4. Pinned Linux x64 libs repo  : https://projects.blender.org/blender/lib-linux_x64.git
+  5. Pinned Linux x64 libs commit: 754e07f9c992d03370bf944e66d9fb03177b0fc0 (tag v5.2.5)
+  6. Complete unified diff patch : source/atlas-forge-5.2.5-upstream-diff.patch
+     SHA-256                     : 1bd3650aa7df02d566a7fbc139575ec37bd1e68ca6f8e66b4e81e7c670a078b9
+     Size                        : 523904 bytes
+
+Applying source/atlas-forge-5.2.5-upstream-diff.patch onto upstream Blender commit
+5f2fd03c4701bff02694e06c861d9a4658155710 reproduces 100% of the C++, Python, startup overlay, and theme source
+code in this distribution (with default ATLAS_BRAND_NAME="Atlas Forge").
+
+Written Offer (GPLv3 Section 6(b)):
+Atlas Creative Lab will provide the complete machine-readable corresponding source code
+for any binary distribution built from this tree for at least three years following distribution.

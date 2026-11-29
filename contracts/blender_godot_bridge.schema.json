@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "atlas-asset-bridge/v1",
+  "title": "Atlas Forge to Godot by Atlas 1-Click Asset/Scene Bridge Contract",
+  "description": "Shared out-of-process manifest and localhost push contract between Atlas Forge (GPL-3.0-or-later) and Godot by Atlas (MIT). Field-aligned with the Godot by Atlas asset bridge schema plus optional provenance fields.",
+  "type": "object",
+  "required": [
+    "schema",
+    "atlas_asset_id",
+    "revision",
+    "source_app",
+    "asset_name",
+    "glb_path",
+    "glb_sha256",
+    "created_at",
+    "coordinate_system"
+  ],
+  "properties": {
+    "schema": { "const": "atlas-asset-bridge/v1" },
+    "atlas_asset_id": {
+      "type": "string",
+      "description": "Stable UUIDv4 per Blender asset/scene so re-exports update existing Godot nodes non-destructively."
+    },
+    "revision": { "type": "integer", "minimum": 1 },
+    "source_app": { "type": "string", "enum": ["blender-by-atlas", "external"] },
+    "asset_name": { "type": "string", "minLength": 1 },
+    "glb_path": { "type": "string", "description": "Absolute path to binary glTF 2.0 (.glb) written atomically before this manifest." },
+    "glb_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "source_blend_path": { "type": ["string", "null"] },
+    "source_blend_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "blender_ledger_checkpoint_id": { "type": ["string", "null"] },
+    "created_at": { "type": "string", "format": "date-time" },
+    "coordinate_system": {
+      "type": "object",
+      "required": ["up", "forward", "units"],
+      "properties": {
+        "up": { "const": "+Y" },
+        "forward": { "const": "-Z" },
+        "units": { "const": "meters" }
+      }
+    },
+    "mesh_verification": {
+      "type": "object",
+      "properties": {
+        "manifold": { "type": "boolean" },
+        "watertight": { "type": "boolean" },
+        "triangle_count": { "type": "integer", "minimum": 0 },
+        "vertex_count": { "type": "integer", "minimum": 0 },
+        "material_count": { "type": "integer", "minimum": 0 },
+        "bounds_m": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "non_manifold_edges": { "type": "integer", "minimum": 0 },
+        "island_count": { "type": "integer", "minimum": 0 },
+        "min_wall_mm": { "type": ["number", "null"] }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Optional Blender authoring origin metadata (backwards-compatible with Godot importer).",
+      "properties": {
+        "origin": { "type": "string", "enum": ["bmesh", "trellis", "sculpt", "imported", "hybrid"] },
+        "trellis_seed": { "type": ["integer", "null"] },
+        "trellis_prompt_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "verified_ledger_chain_hash": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "import_intent": {
+      "type": "object",
+      "properties": {
+        "target_project_dir": { "type": ["string", "null"] },
+        "target_res_dir": { "type": "string", "default": "res://assets/from_blender" },
+        "auto_place_in_scene": { "type": "boolean", "default": true },
+        "replace_existing_by_asset_id": { "type": "boolean", "default": true },
+        "preserve_godot_scripts_and_transforms": { "type": "boolean", "default": true },
+        "generate_collision": { "type": "string", "enum": ["none", "trimesh", "convex", "auto"], "default": "auto" }
+      }
+    }
+  },
+  "x-transport": {
+    "discovery_file": "~/.local/state/atlas/godot_bridge.json",
+    "default_port": 47192,
+    "push_endpoint": "POST http://127.0.0.1:<port>/v1/bridge/import",
+    "auth_header": "Authorization: Bearer <token>",
+    "dropbox_fallback_dir": "~/.local/share/atlas/bridge/outbox",
+    "atomic_commit_order": [
+      "write <stem>.glb.tmp -> fsync -> rename <stem>.glb",
+      "write <stem>.atlas_asset.json.tmp -> fsync -> rename <stem>.atlas_asset.json"
+    ]
+  }
+}

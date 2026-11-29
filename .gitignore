@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv*/
+build/
+build_*/
+install_*/
+blender/
+lib/
+releases/
+packs/*.atlaspack.zip
+.atlas_ledger/
+*.tar.gz
+*.tar.gz.sha256
+*.blend1

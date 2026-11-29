@@ -1,0 +1,434 @@
+{
+  "schema": "atlas-creative-ui/v1.1",
+  "about": "Shared design tokens, layout and behaviour for Atlas Omni, Atlas Forge, Godot by Atlas and DragonFruit by Atlas. Engine theme files are generated from this file by tools/; do not edit them by hand. A value written as a dotted path in braces refers to another token.",
+
+  "brand": {
+    "suite_name": "Atlas Creative Suite",
+    "products": {
+      "omni": { "name": "Atlas Omni", "attribution": "Atlas Omni running on Ingine by Atlas." },
+      "blender": { "name": "Atlas Forge", "attribution": "Built on Blender. Not an official Blender Foundation release." },
+      "godot": { "name": "Godot by Atlas", "attribution": "Built on Godot Engine. Not an official Godot Foundation release." },
+      "dragonfruit": { "name": "DragonFruit by Atlas", "attribution": "Built on DragonFruit (Open Resin Alliance, AGPL-3.0). Not an official Open Resin Alliance release." },
+      "switchboard": { "name": "Switchboard", "attribution": "Atlas's own agent switchboard." }
+    },
+    "voice": "Plain, short, lower-case labels. Say what will happen, never how the software is organised.",
+    "splash": {
+      "background": "{color.surface.canvas}",
+      "wordmark": { "font": "{type.family.display}", "weight": 700, "size_px": 44, "color": "{color.text.primary}" },
+      "rule": { "color": "{color.accent.primary}", "height_px": 3, "width_px": 72 },
+      "attribution": { "font": "{type.family.ui}", "size_px": 12, "color": "{color.text.secondary}" },
+      "version": { "font": "{type.family.mono}", "size_px": 12, "color": "{color.text.muted}" },
+      "first_action": "The splash offers one field: the Omni Input, with the placeholder from omni_input.placeholder. Recent projects sit under it as a row of thumbnails."
+    },
+    "icons": {
+      "style": "Line icons, 1.5 px stroke on a 20 px grid, round caps and joins, no fills.",
+      "color": "{color.text.secondary}",
+      "active_color": "{color.accent.primary}",
+      "rule": "Colour marks state only. An icon never carries meaning by colour alone."
+    }
+  },
+
+  "color": {
+    "neutral": {
+      "0": "#0A0B0C", "1": "#111315", "2": "#171A1C", "3": "#1E2225", "4": "#2B3034",
+      "5": "#3A4146", "6": "#5D656A", "7": "#A0A6A9", "8": "#D3D5D1", "9": "#F4F3EE"
+    },
+    "lime": { "dim": "#4E7A22", "base": "#82C232", "bright": "#A5DB5C" },
+    "amber": { "base": "#EAB94E" },
+    "red": { "base": "#E5645A" },
+    "sky": { "base": "#6FB3D9" },
+
+    "surface": {
+      "canvas": "{color.neutral.0}",
+      "panel": "{color.neutral.2}",
+      "raised": "{color.neutral.3}",
+      "field": "{color.neutral.1}",
+      "overlay": "{color.neutral.2}",
+      "overlay_alpha": 0.92
+    },
+    "border": { "subtle": "{color.neutral.4}", "strong": "{color.neutral.5}" },
+    "text": {
+      "primary": "{color.neutral.9}",
+      "body": "{color.neutral.8}",
+      "secondary": "{color.neutral.7}",
+      "muted": "{color.neutral.6}",
+      "on_accent": "{color.neutral.0}"
+    },
+    "accent": {
+      "primary": "{color.lime.base}",
+      "hover": "{color.lime.bright}",
+      "pressed": "{color.lime.dim}"
+    },
+    "state": {
+      "selected": "{color.lime.base}",
+      "active": "{color.amber.base}",
+      "verified": "{color.lime.base}",
+      "unverified": "{color.neutral.6}",
+      "warning": "{color.amber.base}",
+      "error": "{color.red.base}",
+      "info": "{color.sky.base}",
+      "listening": "{color.red.base}",
+      "focus_ring": "{color.lime.bright}"
+    }
+  },
+
+  "type": {
+    "family": {
+      "display": "Noto Serif",
+      "ui": "Noto Sans",
+      "mono": "Noto Sans Mono"
+    },
+    "fallback": { "display": ["DejaVu Serif", "Georgia", "serif"], "ui": ["Liberation Sans", "Arial", "sans-serif"], "mono": ["DejaVu Sans Mono", "monospace"] },
+    "size_px": { "xs": 11, "sm": 12, "md": 13, "lg": 15, "xl": 18, "xxl": 24, "display": 31 },
+    "weight": { "regular": 400, "strong": 700 },
+    "line_height": { "tight": 1.2, "body": 1.5 }
+  },
+
+  "space_px": { "0": 0, "1": 2, "2": 4, "3": 8, "4": 12, "5": 16, "6": 24, "7": 32, "8": 48 },
+  "radius_px": { "none": 0, "sm": 2, "md": 4, "lg": 8, "pill": 999 },
+  "border_px": { "hairline": 1, "strong": 2 },
+  "motion": { "fast_ms": 90, "base_ms": 160, "slow_ms": 240, "easing": "cubic-bezier(0.2, 0, 0, 1)", "reduce_motion_respected": true },
+  "elevation": { "overlay_shadow": "0 8px 32px rgba(0,0,0,0.55)" },
+
+  "modes": {
+    "default": "creative",
+    "creative": {
+      "intent": "The work fills the window. The only interface is the Omni Input: the prompt and the microphone. The person looks at their work and says what they want.",
+      "visible": ["viewport", "omni_input"],
+      "on_demand": {
+        "mode_toggle": { "shown_by": ["{keybinds.mode_toggle}", "asking in the Omni Input, for example: all tools", "the pointer resting in the reveal corner"], "note": "The key and the request switch mode at once. The corner shows the toggle button, which is clicked." },
+        "ledger_strip": { "shown_by": ["{keybinds.ledger_toggle}", "asking in the Omni Input, for example: show my history, or: go back to before the rain", "the pointer resting on the reveal edge"] },
+        "health_strip": { "shown_by": ["with the ledger strip", "asking in the Omni Input, for example: will this print"], "applies_to": ["dragonfruit"] },
+        "references": "A dropped or pasted reference appears as a chip inside the Omni Input. There is no tray."
+      },
+      "hidden": ["menu_bar", "title_bar_controls", "toolbars", "viewport_toolbar", "viewport_menus", "side_panels", "docks", "editors_other_than_viewport", "status_bar", "bottom_bars", "scene_tabs", "status_chip", "mode_toggle", "ledger_strip", "health_strip", "navigation_gizmo", "transform_gizmos", "grid", "origin_axes", "viewport_text_and_stats"],
+      "viewport": { "bleed": "full", "overlays": "none", "gizmos": "none", "grid": "none", "navigation": "Orbit, pan and zoom by pointer, touch and keys work as upstream. No navigation widget is drawn.", "selection": "The object the person points at or names keeps a thin outline in {color.accent.primary} while the Omni Input refers to it. No handles." },
+      "zero_chrome_test": {
+        "rule": "At rest in Creative Mode, every pixel outside the Omni Input rectangle is the person's work.",
+        "how": "Capture the window at rest, capture the same view rendered with no interface at all, mask the Omni Input rectangle and its shadow in both, and compare. Any other difference is a failure.",
+        "mask_margin_px": 40,
+        "mask_note": "The shadow is {elevation.overlay_shadow}. The margin is the most the mask may grow beyond the Omni Input rectangle on any side.",
+        "at_rest": "No pointer in the reveal corner or on the reveal edge, no key held, nothing being dragged."
+      },
+      "rule": "Nothing is removed from the application. Every hidden element returns unchanged in power_user mode."
+    },
+    "power_user": {
+      "intent": "The complete upstream interface, themed.",
+      "visible": ["everything_upstream", "omni_input", "ledger_strip", "health_strip", "mode_toggle"],
+      "hidden": [],
+      "omni_input": { "presentation": "collapsed", "note": "Collapsed to its pill; a click opens it over any editor, as does keybinds.omni_focus_power_user when a person has assigned one." },
+      "ledger_strip": { "presentation": "collapsed", "note": "One row high; expands on hover or with the toggle key." }
+    },
+    "toggle": {
+      "control": "mode_toggle",
+      "label": { "creative": "all tools", "power_user": "just create" },
+      "placement": { "creative": "reveal corner, shown on demand", "power_user": "inline in the application's own top bar, right end; never floating over a panel" },
+      "keybind": "{keybinds.mode_toggle}",
+      "requirements": [
+        "One key press or one request, no confirmation. By pointer: rest in the corner, then one click.",
+        "Switching keeps the open file, selection, camera, undo head and Omni Input draft.",
+        "Returning to power_user restores the exact workspace or dock layout the person last had there.",
+        "The chosen mode is remembered per project and as the application default."
+      ]
+    }
+  },
+
+  "first_view": {
+    "rule": "Creative Mode never opens on the upstream default scene, a lone primitive or an empty grid.",
+    "opens_on": ["the person's last project, at its last camera", "otherwise the surface's opening scene"],
+    "opening_scene": {
+      "requirements": [
+        "Fills the window edge to edge.",
+        "Lit and shaded as a finished picture, not as an editor preview.",
+        "Alive: a slow camera drift or a running simulation, stilled when reduced motion is set.",
+        "An ordinary project file made in the application, which the person can take apart in power_user mode.",
+        "Changes visibly in answer to one short request, so a first prompt has an obvious effect."
+      ],
+      "per_surface": {
+        "omni": "The Omni Input alone on the canvas colour.",
+        "blender": "A complete lit scene with depth: foreground, subject, sky and atmosphere.",
+        "godot": "A small world that is already running and can be played at once.",
+        "dragonfruit": "A detailed model on the plate, supported, lit like a product photograph."
+      },
+      "also_used_for": "Screenshots and demos of Creative Mode."
+    },
+    "status": "Requirement only. No opening scene has been made."
+  },
+
+  "layout": {
+    "status_chip": { "anchor": "top_left", "margin_px": "{space_px.5}", "content": ["project_name", "save_state"], "height_px": 28, "shown": "power_user only, and only where the upstream interface does not already show the project name" },
+    "mode_toggle": { "anchor": "top_right", "margin_px": "{space_px.5}", "height_px": 28, "shown": { "creative": "on_demand", "power_user": "always" } },
+    "omni_input": { "anchor": "bottom_center", "bottom_offset_px": 32, "bottom_offset_rule": "Measured from the window bottom. While the ledger strip or the health strip is shown, the Omni Input rises by their height.", "max_width_px": 760, "min_width_px": 420, "height_collapsed_px": 52, "height_expanded_max_px": 320 },
+    "ledger_strip": { "anchor": "bottom_edge", "height_px": 44, "height_collapsed_px": 26, "height_expanded_px": 132, "shown": { "creative": "on_demand", "power_user": "collapsed" } },
+    "reveal": {
+      "corner": { "anchor": "top_right", "size_px": 56, "shows": "mode_toggle" },
+      "edge": { "anchor": "bottom_edge", "size_px": 6, "shows": ["ledger_strip", "health_strip"] },
+      "dwell_ms": 300, "linger_ms": 900,
+      "rule": "Nothing is drawn in the corner or on the edge at rest. The revealed element fades in over {motion.base_ms} ms and leaves once the pointer has been away for linger_ms."
+    },
+    "safe_area": "Work the person is looking at is never covered at rest: the Omni Input is translucent and collapses when the pointer works in the viewport."
+  },
+
+  "omni_input": {
+    "placeholder": "say it, type it, sketch it, or drop a reference",
+    "surface": {
+      "background": "{color.surface.overlay}", "background_alpha": "{color.surface.overlay_alpha}",
+      "border": "{color.border.strong}", "radius_px": "{radius_px.lg}", "shadow": "{elevation.overlay_shadow}",
+      "text": "{color.text.primary}", "placeholder_color": "{color.text.muted}",
+      "font": "{type.family.ui}", "font_size_px": "{type.size_px.lg}"
+    },
+    "controls": {
+      "at_rest": ["text_field", "mic"],
+      "mic": { "anchor": "right_end", "size_px": 36, "icon": "microphone", "color": "{color.text.secondary}", "active_color": "{color.state.listening}", "action": "Click to talk; click again or pause to stop.", "key": "{keybinds.voice_hold}" },
+      "touch_devices_add": ["attach"],
+      "not_shown": ["key hints", "an idle state word", "sketch and attach buttons on a device with a keyboard and pointer: sketching is {keybinds.sketch_hold} and a reference is dropped or pasted"]
+    },
+    "receipt": {
+      "rule": "After each committed action the Omni Input shows the new checkpoint as a receipt: its verification mark, sequence number and label.",
+      "hold_ms": 2600,
+      "failed": "A failed check stays in the Omni Input with its one sentence until the person's next input.",
+      "click": "shows the ledger strip with that checkpoint at the head"
+    },
+    "channels": {
+      "voice": { "engine": "Ears", "start": "{keybinds.voice_hold}", "mode": "hold_to_talk", "indicator": "{color.state.listening}", "shows": "live transcript in the field while held" },
+      "text": { "start": "{keybinds.omni_focus}", "submit": "Enter", "newline": "Shift+Enter" },
+      "sketch": { "start": "{keybinds.sketch_hold}", "mode": "hold_and_drag_over_viewport", "stroke_color": "{color.accent.primary}", "stroke_px": 3, "attaches": "stroke is sent with the current view as a reference image" },
+      "reference": { "accepts": ["image", "video", "audio", "3d_model", "text_file", "url"], "drop_target": "anywhere", "paste": "Ctrl+V", "highlight": "{color.accent.primary}" }
+    },
+    "states": {
+      "idle": { "border": "{color.border.strong}" },
+      "focused": { "border": "{color.state.focus_ring}" },
+      "listening": { "border": "{color.state.listening}", "label": "listening" },
+      "working": { "border": "{color.state.active}", "label": "working", "cancel": "{keybinds.cancel}" },
+      "proposing": { "border": "{color.accent.primary}", "label": "preview", "actions": ["keep", "try again", "discard"], "rule": "A proposal is shown in the viewport before it is committed. Keeping it writes a checkpoint." },
+      "failed": { "border": "{color.state.error}", "label": "could not do that", "rule": "Say what failed in one sentence and leave the scene unchanged." }
+    },
+    "rules": [
+      "One surface for every kind of input. No mode switch between speaking, typing, sketching and dropping.",
+      "The field never asks the person to name a tool, menu or editor.",
+      "Anything hidden in creative mode can be asked for in the person's own words.",
+      "Every committed action writes exactly one checkpoint to the ledger strip."
+    ]
+  },
+
+  "ledger_strip": {
+    "name": "Verified Ledger",
+    "model": {
+      "monotonic": true,
+      "rule": "Checkpoints are only appended. Undo and redo move the head; they never delete. Acting from an earlier head appends a new checkpoint that records where it restored from.",
+      "checkpoint_fields": ["id", "sequence", "label", "thumbnail", "created_at", "source_channel", "verification", "restored_from"]
+    },
+    "verification_states": {
+      "verified": { "color": "{color.state.verified}", "mark": "filled_square", "meaning": "the result was checked and passed" },
+      "unverified": { "color": "{color.state.unverified}", "mark": "outline_square", "meaning": "committed, not yet checked" },
+      "failed": { "color": "{color.state.error}", "mark": "crossed_square", "meaning": "checked and did not pass; kept for the record" }
+    },
+    "surface": { "background": "{color.surface.panel}", "border_top": "{color.border.subtle}", "head_marker": "{color.text.primary}", "label_font": "{type.family.ui}", "label_size_px": "{type.size_px.sm}", "sequence_font": "{type.family.mono}" },
+    "interaction": {
+      "undo": "{keybinds.undo}", "redo": "{keybinds.redo}",
+      "click_checkpoint": "move the head there and show that state",
+      "hover_checkpoint": "show thumbnail, label and verification",
+      "expand": "{keybinds.ledger_toggle}"
+    }
+  },
+
+  "omni_front_end": {
+    "applies_to": ["omni"],
+    "intent": "One model, one bar, one canvas. The person asks; what comes back appears inline, whatever kind of thing it is.",
+    "never_shown": ["api keys", "model picker", "node graph", "sampler, scheduler or step settings", "token counters", "account or billing"],
+    "layout": {
+      "canvas": { "max_width_px": 860, "align": "center", "order": "oldest at top, newest above the Omni Input", "gap_px": "{space_px.6}", "padding_bottom_px": 140 },
+      "omni_input": { "anchor": "bottom_center", "bottom_offset_px": 28, "max_width_px": 760 },
+      "status_pill": { "anchor": "top_left", "margin_px": "{space_px.5}", "height_px": 28, "shown": "power drawer open, or the engine is not connected" },
+      "drawer_toggle": { "anchor": "top_right", "margin_px": "{space_px.5}", "height_px": 28, "shown": "on_demand, by the reveal corner, as layout.reveal" },
+      "power_drawer": { "side": "right", "width_px": 360 }
+    },
+    "canvas": {
+      "request": { "render": "the person's own words, right aligned, with a mark for the channel used (voice, text, sketch, file)", "text": "{color.text.secondary}" },
+      "item_types": {
+        "text": { "render": "prose in the body font, no bubble", "actions": ["copy"] },
+        "code": { "render": "mono font on the field surface with the language named", "actions": ["copy", "save"] },
+        "image": { "render": "the image at natural aspect, rounded corners", "actions": ["save", "use as reference"], "handoff": ["blender", "godot"] },
+        "video": { "render": "inline player with its own sound, poster frame first", "actions": ["save", "use as reference"], "handoff": ["blender", "godot"] },
+        "voice": { "render": "play button, waveform and the words spoken", "actions": ["save"] },
+        "music": { "render": "play button, waveform, length", "actions": ["save"], "handoff": ["godot"] },
+        "model_3d": { "render": "turntable preview that the person can orbit", "actions": ["save"], "handoff": ["blender", "godot", "dragonfruit"] }
+      },
+      "surface": { "media_radius_px": "{radius_px.lg}", "code_background": "{color.surface.field}", "item_border": "{color.border.subtle}", "waveform": "{color.accent.primary}", "waveform_rest": "{color.neutral.5}" }
+    },
+    "emerging": {
+      "intent": "While something is being made, the person watches it come out of the latent space. There is no spinner and no progress bar.",
+      "placement": "The item takes its final place and final size on the canvas as soon as work starts, so nothing jumps when it finishes.",
+      "source": "Intermediate previews sent by the engine while it works. The interface draws each one as it arrives and replaces it with the finished item.",
+      "per_type": {
+        "image": "the engine's estimate of the picture at that step",
+        "video": "a frame from the middle of the clip at that step, then the clip once it can play",
+        "model_3d": "the point or voxel cloud at that step, slowly turning",
+        "voice": "the waveform filling from the left as audio is produced",
+        "music": "the waveform filling from the left as audio is produced",
+        "text": "the words as they are written",
+        "code": "the lines as they are written"
+      },
+      "transition": { "between_previews_ms": "{motion.fast_ms}", "to_finished_ms": "{motion.slow_ms}", "style": "cross-fade; no effect is added on top of what the engine sent" },
+      "word": "The Omni Input shows the status word for what is being made and the seconds elapsed. The step number is in the power drawer.",
+      "cancel": "{keybinds.cancel}",
+      "rules": [
+        "Only previews the engine sent are drawn. Noise is never simulated and a preview is never invented.",
+        "If the engine sends no previews, the item's place is held at its final size on the field colour and only the status word shows.",
+        "A preview is never offered for saving, handoff or reference; those actions appear on the finished item.",
+        "A cancelled or failed item leaves the canvas, and the Omni Input says what failed in one sentence."
+      ],
+      "status": "Specified for a later version. Nothing sends previews to the front end yet."
+    },
+    "handoff": {
+      "label": "open in <product name>",
+      "pill": { "height_px": 26, "radius_px": "{radius_px.pill}", "border": "{color.border.strong}", "hover_border": "{color.accent.primary}", "text": "{color.text.body}" },
+      "rule": "One click sends the item and its ledger checkpoint to the app, which opens in Creative Mode with the item in the scene. A pill is shown only for an app that is installed."
+    },
+    "status_pill": {
+      "states": {
+        "ready": { "word": "ready", "color": "{color.state.verified}" },
+        "listening": { "word": "listening", "color": "{color.state.listening}" },
+        "working": { "word": "writing | drawing | filming | speaking | composing | modelling", "color": "{color.state.active}", "shows": "the one word for what is being made and the seconds elapsed" },
+        "offline": { "word": "not connected", "color": "{color.state.error}", "shows": "one sentence on how to start the local engine" }
+      },
+      "rule": "One word and at most one number. Hardware detail lives in the power drawer. With the drawer closed the same word is shown inside the Omni Input while it is listening or working, and nowhere when it is ready."
+    },
+    "power_drawer": {
+      "opens_with": "{keybinds.mode_toggle}",
+      "maps_to_mode": { "creative": "closed", "power_user": "open" },
+      "sections": [
+        "this item: measured time to generate, card, peak memory, seed and steps, shown as recorded and never estimated",
+        "Verified Ledger: every canvas item as a checkpoint, with its verification state",
+        "appearance: every token with its default, written to the user file",
+        "engine: address of the local ingine-serve and its state"
+      ]
+    },
+    "rules": [
+      "The first screen is the Omni Input and nothing else: no pill, no toggle, no title.",
+      "Every canvas item is one Verified Ledger checkpoint.",
+      "A time or memory figure is shown only if it was measured for that item."
+    ]
+  },
+
+  "switchboard_front_end": {
+    "applies_to": ["switchboard"],
+    "intent": "Switchboard opens as the Omni Input alone. The person says what they want; the agents, fleet, jobs and transcripts are what power_user mode shows.",
+    "reuses": "omni_front_end: its layout, canvas, emerging previews and rules, and layout.reveal. Only what is listed here differs.",
+    "maps_to_mode": {
+      "creative": "The Omni Input on the canvas colour and what comes back, inline. Nothing else at rest.",
+      "power_user": "The whole Switchboard interface as it is today, in the Atlas theme. The mode toggle sits inline in its top bar."
+    },
+    "canvas": {
+      "reply": { "render": "an agent's reply as a text item, with the agent's name above it in the same small style as the request's channel mark", "name_color": "{color.text.muted}" },
+      "deliverable": { "render": "a page, picture, video, file or link an agent hands back is a canvas item of that type, with its usual actions" },
+      "job": { "render": "a running job the person asked about is one line: its name, its state and the time since it started; it becomes a deliverable or a one-sentence failure when it ends" },
+      "order": "as omni_front_end: oldest at top, newest above the Omni Input"
+    },
+    "needs_you": {
+      "rule": "Something that waits on the person is one line above the text field in the Omni Input: who asks, the question, and the choices as buttons. It can be answered by clicking, typing or speaking.",
+      "one_at_a_time": "The oldest waiting question is shown. The others wait their turn and are counted in power_user mode, not here.",
+      "sources": ["a decision an agent filed", "a page from an agent that says it is blocked"],
+      "not_shown": ["for-information pages", "progress reports", "agent-to-agent messages"],
+      "stop": "A raised fleet halt is shown as one line in {color.state.error} until it is cleared."
+    },
+    "routing": {
+      "rule": "A prompt that names no agent goes to the local engine when it is running, and otherwise to the configured project leads for coding and operations work.",
+      "notice": "One line in the Omni Input, only when media generation is asked for while the local engine cannot take it.",
+      "routing_policy": "local_engine_first_then_fallback"
+    },
+    "unprompted_work": "Not shown on the canvas. Only replies and deliverables for prompts asked in this mode appear inline, with the needs_you line and a raised halt. Everything else is in power_user mode.",
+    "rules": [
+      "Nothing that is in power_user mode is removed; Creative Mode only stops drawing it.",
+      "An agent's name is content, not interface: it is shown with what that agent said and nowhere else.",
+      "The mode toggle key works when a terminal pane has focus."
+    ],
+    "status": "Shared schema section for optional Switchboard companion front-end integration."
+  },
+
+  "health_strip": {
+    "applies_to": ["dragonfruit"],
+    "name": "Print health",
+    "intent": "Four checks a resin print can fail on, each with a verified state. It sits on the Verified Ledger strip: every checkpoint stores the four results it was verified with.",
+    "placement": { "anchor": "bottom_edge", "above": "ledger_strip", "height_px": 40, "in_power_user": "always shown, same place", "in_creative": "on demand, with the ledger strip" },
+    "in_creative": {
+      "at_rest": "No strip. A check that is failed or warning marks its worst offender on the model in the state colour, and the Omni Input shows the engine's reason and its suggestion as one line.",
+      "all_ok": "Nothing is shown. The receipt for the checkpoint carries the verified mark."
+    },
+    "data": {
+      "source": "Atlas Support Engine, GateReceipt.health_strip, one HealthCheckItem per check",
+      "fields": ["state", "value_text", "count", "peak_value", "unit", "layer_index", "worst_offender_mm", "reason", "omni_suggestion"],
+      "shown_value": "value_text, exactly as the engine sends it. The interface does not format, round or convert it.",
+      "stale": "When the receipt's scene_edit_seq is lower than the current edit count, every check shows as unverified until a new receipt arrives.",
+      "click_target": "worst_offender_mm",
+      "plain_sentence": "reason",
+      "suggestion": "omni_suggestion",
+      "unit_rule": "The unit shown is the unit the engine sent. Peel is shown in N only when the engine sends N; when it sends cm2 the hover text says peak layer area, not force."
+    },
+    "checks": {
+      "plate": { "label": "plate", "icon": "plate", "question": "Does everything sit on the build plate and inside its bounds?", "value": "count of parts off the plate or out of bounds" },
+      "islands": { "label": "islands", "icon": "island", "question": "Does any layer start in mid-air with nothing under it?", "value": "count of unsupported islands" },
+      "suction_cups": { "label": "suction", "icon": "cup", "question": "Does any hollow trap resin or pull a vacuum against the film?", "value": "count of unvented cups" },
+      "peel_force": { "label": "peel", "icon": "peel", "question": "Does any layer pull harder than the supports and the film can take?", "value": "peak value with its unit (cm2 of layer area, or N once the resin is calibrated) and the layer it occurs on" }
+    },
+    "states": {
+      "verified": { "color": "{color.state.verified}", "mark": "filled_square", "word": "ok" },
+      "warning": { "color": "{color.state.warning}", "mark": "half_square", "word": "check" },
+      "failed": { "color": "{color.state.error}", "mark": "crossed_square", "word": "fix" },
+      "unverified": { "color": "{color.state.unverified}", "mark": "outline_square", "word": "not checked" },
+      "checking": { "color": "{color.state.active}", "mark": "pulsing_outline", "word": "checking" }
+    },
+    "surface": { "background": "{color.surface.panel}", "border_top": "{color.border.subtle}", "label_font": "{type.family.ui}", "label_size_px": "{type.size_px.sm}", "value_font": "{type.family.mono}", "value_size_px": "{type.size_px.sm}" },
+    "interaction": {
+      "click_check": "frame the worst offender in the viewport and tint it with the state colour",
+      "hover_check": "show the question, the value and when it was last verified",
+      "fix_from_omni": "a failed or warning check offers one Omni Input suggestion, for example: add supports under the 3 islands"
+    },
+    "rules": [
+      "Limits and pass or fail come from the Atlas Support Engine. The interface never computes or guesses a limit.",
+      "A result older than the last edit shows as not checked until the engine answers again.",
+      "Slicing and export are never blocked by colour alone: a failed check adds one plain sentence saying what is wrong."
+    ]
+  },
+
+  "keybinds": {
+    "mode_toggle": "Ctrl+F10",
+    "mode_toggle_by_surface": { "omni": "{keybinds.mode_toggle}", "blender": "{keybinds.mode_toggle}", "godot": "{keybinds.mode_toggle}", "dragonfruit": "{keybinds.mode_toggle}", "switchboard": "{keybinds.mode_toggle}" },
+    "omni_focus": "Space",
+    "omni_focus_power_user": "",
+    "voice_hold": "Space (hold)",
+    "sketch_hold": "D (hold)",
+    "cancel": "Escape",
+    "undo": "Ctrl+Z",
+    "redo": "Ctrl+Shift+Z",
+    "ledger_toggle": "L",
+    "scope_note": "omni_focus, voice_hold, sketch_hold and ledger_toggle apply in creative mode only. In power_user mode the upstream keymap is untouched except the mode toggle. omni_focus_power_user is empty, meaning unbound: the collapsed Omni Input opens with a click, and a person may assign a key. Ctrl+Space is not used because it is Maximize Area in Blender and code completion in Godot.",
+    "surface_note": "One key on every surface: Ctrl+F10, which a person can rebind. It has no binding in Blender 5.2.5's default keymap, in the Godot 4.7.2 editor or in DragonFruit. Bare F10 is not used because it is Step Over in Godot's debugger. A surface can still be given its own key in mode_toggle_by_surface; tokens resolved for a surface carry its key as mode_toggle."
+  },
+
+  "customization": {
+    "user_file": "atlas_ui.user.json",
+    "locations": { "omni": "<user config dir>/atlas/atlas_ui.user.json", "blender": "<user config dir>/atlas/atlas_ui.user.json", "godot": "<editor data dir>/atlas/atlas_ui.user.json", "dragonfruit": "<user config dir>/atlas/atlas_ui.user.json", "switchboard": "<user config dir>/atlas/atlas_ui.user.json", "project": "<project root>/atlas_ui.user.json" },
+    "precedence": ["shipped defaults", "user file", "project file"],
+    "merge": "Deep merge by key. A user value replaces the default at that key only.",
+    "safety": [
+      "A missing or unreadable user file means shipped defaults.",
+      "An unknown key is ignored and reported; it never stops the application starting.",
+      "A value of the wrong type or an unresolvable token reference falls back to the default for that key and is reported.",
+      "Shipped defaults are never written to. Reset means deleting the user file."
+    ],
+    "everything_overridable": ["color", "type", "space_px", "radius_px", "motion", "layout", "omni_input", "ledger_strip", "omni_front_end", "health_strip", "keybinds", "modes.default", "brand.products"],
+    "in_app": "Settings shows every token with its default beside it and writes changes to the user file."
+  },
+
+  "accessibility": {
+    "min_contrast_text": 4.5,
+    "min_contrast_ui": 3.0,
+    "checked_pairs": [
+      ["color.text.primary", "color.surface.canvas"], ["color.text.body", "color.surface.panel"], ["color.text.secondary", "color.surface.panel"],
+      ["color.text.on_accent", "color.accent.primary"], ["color.text.primary", "color.surface.raised"], ["color.text.secondary", "color.surface.canvas"]
+    ],
+    "checked_ui_pairs": [["color.accent.primary", "color.surface.canvas"], ["color.state.error", "color.surface.canvas"], ["color.state.active", "color.surface.canvas"], ["color.state.focus_ring", "color.surface.canvas"]],
+    "rules": ["Every state shown by colour also has a shape or a word.", "Every action reachable by pointer is reachable by keyboard.", "Voice is never the only way to do something."]
+  }
+}
