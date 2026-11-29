@@ -242,7 +242,7 @@ class AtlasVerifiedLedger:
                 json.dumps(report, sort_keys=True, ensure_ascii=False),
             ),
         )
-        if advance_head or head is None:
+        if advance_head:
             self._set_head_unlocked(next_seq, chk_id)
         self._conn.commit()
 
@@ -347,8 +347,10 @@ class AtlasVerifiedLedger:
             failures.append(f"floating islands detected ({audit_report.get('floating_island_count')})")
         if min_wall_mm_floor is not None:
             mw = audit_report.get("min_wall_mm")
-            if mw is not None and float(mw) < float(min_wall_mm_floor):
-                failures.append(f"min_wall_mm {mw:.3f} < floor {min_wall_mm_floor:.3f}")
+            if mw is None:
+                failures.append(f"min_wall_mm unmeasured (fail-closed against floor {float(min_wall_mm_floor):.3f})")
+            elif float(mw) < float(min_wall_mm_floor):
+                failures.append(f"min_wall_mm {float(mw):.4f} < floor {float(min_wall_mm_floor):.4f}")
 
         head = self.get_head()
         head_is_verified = head is not None and head["verification"] == "verified"
@@ -369,7 +371,7 @@ class AtlasVerifiedLedger:
                 verification_report=failed_report,
                 blend_path=blend_path,
                 action_count=action_count,
-                advance_head=not head_is_verified,
+                advance_head=False,
             )
             active = self.get_head() or chk
             return ProposalOutcome(accepted=False, checkpoint=chk, active_head=active, reason=reason)

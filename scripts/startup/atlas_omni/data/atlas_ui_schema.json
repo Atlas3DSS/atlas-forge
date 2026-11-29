@@ -8,8 +8,7 @@
       "omni": { "name": "Atlas Omni", "attribution": "Atlas Omni running on Ingine by Atlas." },
       "blender": { "name": "Atlas Forge", "attribution": "Built on Blender. Not an official Blender Foundation release." },
       "godot": { "name": "Godot by Atlas", "attribution": "Built on Godot Engine. Not an official Godot Foundation release." },
-      "dragonfruit": { "name": "DragonFruit by Atlas", "attribution": "Built on DragonFruit (Open Resin Alliance, AGPL-3.0). Not an official Open Resin Alliance release." },
-      "switchboard": { "name": "Switchboard", "attribution": "Atlas's own agent switchboard." }
+      "dragonfruit": { "name": "DragonFruit by Atlas", "attribution": "Built on DragonFruit (Open Resin Alliance, AGPL-3.0). Not an official Open Resin Alliance release." }
     },
     "voice": "Plain, short, lower-case labels. Say what will happen, never how the software is organised.",
     "splash": {
@@ -311,41 +310,6 @@
     ]
   },
 
-  "switchboard_front_end": {
-    "applies_to": ["switchboard"],
-    "intent": "Switchboard opens as the Omni Input alone. The person says what they want; the agents, fleet, jobs and transcripts are what power_user mode shows.",
-    "reuses": "omni_front_end: its layout, canvas, emerging previews and rules, and layout.reveal. Only what is listed here differs.",
-    "maps_to_mode": {
-      "creative": "The Omni Input on the canvas colour and what comes back, inline. Nothing else at rest.",
-      "power_user": "The whole Switchboard interface as it is today, in the Atlas theme. The mode toggle sits inline in its top bar."
-    },
-    "canvas": {
-      "reply": { "render": "an agent's reply as a text item, with the agent's name above it in the same small style as the request's channel mark", "name_color": "{color.text.muted}" },
-      "deliverable": { "render": "a page, picture, video, file or link an agent hands back is a canvas item of that type, with its usual actions" },
-      "job": { "render": "a running job the person asked about is one line: its name, its state and the time since it started; it becomes a deliverable or a one-sentence failure when it ends" },
-      "order": "as omni_front_end: oldest at top, newest above the Omni Input"
-    },
-    "needs_you": {
-      "rule": "Something that waits on the person is one line above the text field in the Omni Input: who asks, the question, and the choices as buttons. It can be answered by clicking, typing or speaking.",
-      "one_at_a_time": "The oldest waiting question is shown. The others wait their turn and are counted in power_user mode, not here.",
-      "sources": ["a decision an agent filed", "a page from an agent that says it is blocked"],
-      "not_shown": ["for-information pages", "progress reports", "agent-to-agent messages"],
-      "stop": "A raised fleet halt is shown as one line in {color.state.error} until it is cleared."
-    },
-    "routing": {
-      "rule": "A prompt that names no agent goes to the local engine when it is running, and otherwise to the configured project leads for coding and operations work.",
-      "notice": "One line in the Omni Input, only when media generation is asked for while the local engine cannot take it.",
-      "routing_policy": "local_engine_first_then_fallback"
-    },
-    "unprompted_work": "Not shown on the canvas. Only replies and deliverables for prompts asked in this mode appear inline, with the needs_you line and a raised halt. Everything else is in power_user mode.",
-    "rules": [
-      "Nothing that is in power_user mode is removed; Creative Mode only stops drawing it.",
-      "An agent's name is content, not interface: it is shown with what that agent said and nowhere else.",
-      "The mode toggle key works when a terminal pane has focus."
-    ],
-    "status": "Shared schema section for optional Switchboard companion front-end integration."
-  },
-
   "health_strip": {
     "applies_to": ["dragonfruit"],
     "name": "Print health",
@@ -393,7 +357,7 @@
 
   "keybinds": {
     "mode_toggle": "Ctrl+F10",
-    "mode_toggle_by_surface": { "omni": "{keybinds.mode_toggle}", "blender": "{keybinds.mode_toggle}", "godot": "{keybinds.mode_toggle}", "dragonfruit": "{keybinds.mode_toggle}", "switchboard": "{keybinds.mode_toggle}" },
+    "mode_toggle_by_surface": { "omni": "{keybinds.mode_toggle}", "blender": "{keybinds.mode_toggle}", "godot": "{keybinds.mode_toggle}", "dragonfruit": "{keybinds.mode_toggle}" },
     "omni_focus": "Space",
     "omni_focus_power_user": "",
     "voice_hold": "Space (hold)",
@@ -408,7 +372,7 @@
 
   "customization": {
     "user_file": "atlas_ui.user.json",
-    "locations": { "omni": "<user config dir>/atlas/atlas_ui.user.json", "blender": "<user config dir>/atlas/atlas_ui.user.json", "godot": "<editor data dir>/atlas/atlas_ui.user.json", "dragonfruit": "<user config dir>/atlas/atlas_ui.user.json", "switchboard": "<user config dir>/atlas/atlas_ui.user.json", "project": "<project root>/atlas_ui.user.json" },
+    "locations": { "omni": "<user config dir>/atlas/atlas_ui.user.json", "blender": "<user config dir>/atlas/atlas_ui.user.json", "godot": "<editor data dir>/atlas/atlas_ui.user.json", "dragonfruit": "<user config dir>/atlas/atlas_ui.user.json", "project": "<project root>/atlas_ui.user.json" },
     "precedence": ["shipped defaults", "user file", "project file"],
     "merge": "Deep merge by key. A user value replaces the default at that key only.",
     "safety": [

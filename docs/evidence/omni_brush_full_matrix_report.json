@@ -3,11 +3,11 @@
   "binary_version_line": "Atlas Forge 5.2.5 LTS",
   "blender_version": "5.2.5 LTS",
   "release_tarball_name": "atlas-forge-5.2.5-linux-x64.tar.gz",
-  "release_tarball_sha256": "2e445acb5fce1a8ef1fbe836f77f1788cb912fded3aea911c5aec75a6e19af72",
-  "renderer": "Cycles CPU (headless, 0 GPUs)",
+  "release_tarball_sha256": "b6cb1968251b175e42c2b860c8d962eaead08b79d2e7c75bdd5045590f6c218f",
+  "renderer": "CYCLES (CPU Embree, 0 GPUs)",
   "tile_display_size": "280x260",
   "swatch_display_size": "240x220",
-  "captured_at_utc": "2026-11-29T21:34:42Z",
+  "captured_at_utc": "2026-11-29T22:51:18Z",
   "gpu_used": 0,
   "brush_matrix_count": 18,
   "all_brushes_manifold": true,
@@ -57,7 +57,7 @@
         "non_manifold_edges": 0,
         "boundary_edges": 0,
         "floating_island_count": 0,
-        "min_wall_mm": 40.0462,
+        "min_wall_mm": 40.0068,
         "score": 0.986719
       },
       "volume_before_cm3": 44.5057,
@@ -65,7 +65,7 @@
       "volume_delta_cm3": 0.6466,
       "manifold": true,
       "watertight": true,
-      "min_wall_after_mm": 40.0462,
+      "min_wall_after_mm": 40.0068,
       "thin_wall_guard_probe": {
         "plate_thickness_mm": 2.5,
         "requested_depth_mm": 5.0,
@@ -86,10 +86,10 @@
         "clamped_verts": 0,
         "blocked_verts": 0,
         "min_wall_floor_mm": 1.2,
-        "min_remaining_wall_mm": 40.0462
+        "min_remaining_wall_mm": 40.0068
       },
-      "checkpoint_id": "chk-000002-ee6b6190",
-      "checkpoint_chain_hash": "5d9aaa3b446aaa0359a4c1b524091d3528a137d815fa05dc6191a66ec1655f1e",
+      "checkpoint_id": "chk-000002-5e48e00d",
+      "checkpoint_chain_hash": "611094e19d51ecd4afc1ca30d460af5966b8a2a2f6b0bb8bc0b63036ea598d7b",
       "checkpoint_scene_sha256": "8607c145934fe4496525dadbfc230177f6a935603280a7b855c8c5fab37fea6b"
     },
     {
@@ -137,7 +137,7 @@
         "non_manifold_edges": 0,
         "boundary_edges": 0,
         "floating_island_count": 0,
-        "min_wall_mm": 27.1342,
+        "min_wall_mm": 26.8607,
         "score": 0.986484
       },
       "volume_before_cm3": 44.5057,
@@ -145,12 +145,12 @@
       "volume_delta_cm3": -0.2955,
       "manifold": true,
       "watertight": true,
-      "min_wall_after_mm": 27.1342,
+      "min_wall_after_mm": 26.8607,
       "thin_wall_guard_probe": {
         "plate_thickness_mm": 2.5,
         "requested_depth_mm": 5.0,
         "min_wall_floor_mm": 1.2,
-        "min_wall_after_mm": 1.3395,
+        "min_wall_after_mm": 1.225,
         "clamped_verts": 16,
         "guard_held": true
       },
@@ -166,10 +166,10 @@
         "clamped_verts": 0,
         "blocked_verts": 0,
         "min_wall_floor_mm": 1.2,
-        "min_remaining_wall_mm": 27.1342
+        "min_remaining_wall_mm": 26.8607
       },
-      "checkpoint_id": "chk-000003-f7edb2be",
-      "checkpoint_chain_hash": "9a9fccaa817ebd5c61de5f5a37dd36ff867803ae61fe8857111e22a08ed8249c",
+      "checkpoint_id": "chk-000004-98e1077d",
+      "checkpoint_chain_hash": "362ea0b1800485b8cba356a1a3a793b546b4ef994074bddc1275ffad1debf68f",
       "checkpoint_scene_sha256": "73b2f5150143e81ebdf0daf45210293a8ba3a2c1365e686e154d9f4a2e789d97"
     },
     {
@@ -248,8 +248,8 @@
         "min_wall_floor_mm": 1.2,
         "min_remaining_wall_mm": 6.0
       },
-      "checkpoint_id": "chk-000004-125aa503",
-      "checkpoint_chain_hash": "e3f650ca7699a4f32f8c0c8140064f445e37d47bd688573eb88480ade568acf0",
+      "checkpoint_id": "chk-000006-3861eef7",
+      "checkpoint_chain_hash": "e0b3007a7dc81e4cf48d7531598c77f2780e56a23fc43fc5e64b325f9cf1bf74",
       "checkpoint_scene_sha256": "b44d6539d58f6a5be081a5569d7abd43e0f4996437385cb282ebb18b9702026c"
     },
     {
@@ -328,8 +328,8 @@
         "min_wall_floor_mm": 1.2,
         "min_remaining_wall_mm": 39.7615
       },
-      "checkpoint_id": "chk-000005-2f41a981",
-      "checkpoint_chain_hash": "f6f9484f6899bfbaceb5189742029809c86b5cd1426d365454af42da3a211e24",
+      "checkpoint_id": "chk-000008-d28e5e79",
+      "checkpoint_chain_hash": "9b1bdc65321c66d462c7472bbf353da300778a6fb0e60d0b828a4a04ba185398",
       "checkpoint_scene_sha256": "df63e6b12849112906ee9eaf8e65efaaf3bcd717e2b885f3021f5215483fe7b6"
     },
     {
@@ -360,7 +360,7 @@
         "non_manifold_edges": 0,
         "boundary_edges": 0,
         "floating_island_count": 0,
-        "min_wall_mm": 3.1024,
+        "min_wall_mm": 2.8871,
         "score": 1.0
       },
       "after_mesh_stats": {
@@ -377,7 +377,7 @@
         "non_manifold_edges": 0,
         "boundary_edges": 0,
         "floating_island_count": 0,
-        "min_wall_mm": 5.1649,
+        "min_wall_mm": 4.849,
         "score": 1.0
       },
       "volume_before_cm3": 14.3113,
@@ -385,13 +385,13 @@
       "volume_delta_cm3": -0.5875,
       "manifold": true,
       "watertight": true,
-      "min_wall_after_mm": 5.1649,
+      "min_wall_after_mm": 4.849,
       "thin_wall_guard_probe": {
         "plate_thickness_mm": 2.5,
         "requested_depth_mm": 5.0,
         "min_wall_floor_mm": 1.2,
-        "min_wall_after_mm": 1.2,
-        "clamped_verts": 44,
+        "min_wall_after_mm": 1.225,
+        "clamped_verts": 60,
         "guard_held": true
       },
       "metrics": {
@@ -406,10 +406,10 @@
         "clamped_verts": 0,
         "blocked_verts": 0,
         "min_wall_floor_mm": 1.2,
-        "min_remaining_wall_mm": 5.1649
+        "min_remaining_wall_mm": 4.849
       },
-      "checkpoint_id": "chk-000006-3d371b16",
-      "checkpoint_chain_hash": "de582226d87b240762207ce46ff36fe427e701cc733678763d8e02bbf869f1be",
+      "checkpoint_id": "chk-000010-e2cef5a2",
+      "checkpoint_chain_hash": "5f1f03b0fecd7189846f9f9e5eb76849b7c37cb1f023689303a004bf38f8b8c8",
       "checkpoint_scene_sha256": "cb50505b5124f13b545cc6652e6b7eae7a5591dffb5e1f3804300101b49164be"
     },
     {
@@ -440,7 +440,7 @@
         "non_manifold_edges": 0,
         "boundary_edges": 0,
         "floating_island_count": 0,
-        "min_wall_mm": 3.1024,
+        "min_wall_mm": 2.8871,
         "score": 1.0
       },
       "after_mesh_stats": {
@@ -457,7 +457,7 @@
         "non_manifold_edges": 0,
         "boundary_edges": 0,
         "floating_island_count": 0,
-        "min_wall_mm": 5.4188,
+        "min_wall_mm": 3.963,
         "score": 1.0
       },
       "volume_before_cm3": 14.3113,
@@ -465,7 +465,7 @@
       "volume_delta_cm3": -0.0007,
       "manifold": true,
       "watertight": true,
-      "min_wall_after_mm": 5.4188,
+      "min_wall_after_mm": 3.963,
       "thin_wall_guard_probe": {
         "plate_thickness_mm": 2.5,
         "requested_depth_mm": 5.0,
@@ -486,13 +486,13 @@
         "clamped_verts": 0,
         "blocked_verts": 0,
         "min_wall_floor_mm": 1.2,
-        "min_remaining_wall_mm": 5.4188,
+        "min_remaining_wall_mm": 3.963,
         "roughness_before_mm": 0.11757,
         "roughness_after_mm": 0.10536,
         "roughness_reduction_pct": 10.39
       },
-      "checkpoint_id": "chk-000007-1c997e7c",
-      "checkpoint_chain_hash": "53cf245261f567ffdd2c601348b4f272ae203d9b51f3935aa7cfdd137f7992aa",
+      "checkpoint_id": "chk-000012-26794ad1",
+      "checkpoint_chain_hash": "65c9e8b89245d47c9370bd8a18c8365f3edb336c9168bdfe5e755fb965782a08",
       "checkpoint_scene_sha256": "42822ec43f0b2116f2669b87737583d971db0d3f5bc79c39f9ae21361b71b3e4"
     },
     {
@@ -540,7 +540,7 @@
         "non_manifold_edges": 0,
         "boundary_edges": 0,
         "floating_island_count": 0,
-        "min_wall_mm": 5.992,
+        "min_wall_mm": 5.7614,
         "score": 0.986719
       },
       "volume_before_cm3": 44.5057,
@@ -548,13 +548,13 @@
       "volume_delta_cm3": 1.1428,
       "manifold": true,
       "watertight": true,
-      "min_wall_after_mm": 5.992,
+      "min_wall_after_mm": 5.7614,
       "thin_wall_guard_probe": {
         "plate_thickness_mm": 2.5,
         "requested_depth_mm": 5.0,
         "min_wall_floor_mm": 1.2,
-        "min_wall_after_mm": 1.2,
-        "clamped_verts": 40,
+        "min_wall_after_mm": 1.225,
+        "clamped_verts": 44,
         "guard_held": true
       },
       "metrics": {
@@ -569,10 +569,10 @@
         "clamped_verts": 0,
         "blocked_verts": 0,
         "min_wall_floor_mm": 1.2,
-        "min_remaining_wall_mm": 5.992
+        "min_remaining_wall_mm": 5.7614
       },
-      "checkpoint_id": "chk-000008-e8f644dc",
-      "checkpoint_chain_hash": "fb13245922c936cab9121fc592fd84d61b6882a44f4097b5c953683b4f7b5951",
+      "checkpoint_id": "chk-000014-924d4a78",
+      "checkpoint_chain_hash": "f7783dc588e92bd698f0e196836d2e8c1224ccd33d582fbe70a9be101b7d58b4",
       "checkpoint_scene_sha256": "2ed55b0914bc144d93c37cf5d482d3e32557bcc3e95999ff89972d6d689aa536"
     },
     {
@@ -653,8 +653,8 @@
         "masked_verts": 530,
         "unmasked_max_disp_mm": 0.0
       },
-      "checkpoint_id": "chk-000009-a0e0e954",
-      "checkpoint_chain_hash": "493d16f042edb3e5415759c081664d60f0d7ff35017ed061287ddb0d08b0ea95",
+      "checkpoint_id": "chk-000016-ed561bef",
+      "checkpoint_chain_hash": "e90f99150c4b898beeaaf6fd32b5a6427e0a89931c16d60956783c6fb3de1392",
       "checkpoint_scene_sha256": "4f51ba432ce90ffb333da2b6728fd4b5e38516c55a548946f5ad4091fb4b10b4"
     },
     {
@@ -737,8 +737,8 @@
         "pos_x_moved_verts": 126,
         "neg_x_moved_verts": 126
       },
-      "checkpoint_id": "chk-000010-81c2f11c",
-      "checkpoint_chain_hash": "631c6ff3bc0891f69141f1b4f3ea252eeb420d6b44655e421076b4dcf31025ad",
+      "checkpoint_id": "chk-000018-1e390520",
+      "checkpoint_chain_hash": "3529d5a3b1e1bd231edd01b385840598cd1f2aeda5fafc2fd465502cb0b34381",
       "checkpoint_scene_sha256": "adfab3c9b60f5036e0e1a8eacf942f4a5d892ac6bacc56bcc7819a76f6eedcf3"
     },
     {
@@ -798,8 +798,8 @@
         "resin_saved_pct": 71.24,
         "trapped_pocket_count": 0
       },
-      "checkpoint_id": "chk-000011-12232e69",
-      "checkpoint_chain_hash": "f8bd92817ed594183aaf6cfc064813b8e52ba256ef998d41c356085cfad7d0ea",
+      "checkpoint_id": "chk-000020-3470eb7c",
+      "checkpoint_chain_hash": "05c3201a43d600ceeb300a3a877b75b0a9195a862702ca172c2105dc80f5d689",
       "checkpoint_scene_sha256": "232f0b69ffed4fff171773039a719b64ae9c1b25139a2004f1f301d26e1ad9fe"
     },
     {
@@ -831,6 +831,7 @@
         "triangle_count": 2280,
         "manifold": true,
         "watertight": true,
+        "floating_island_count": 0,
         "min_wall_mm": 5.5266,
         "score": 0.9861
       },
@@ -848,9 +849,9 @@
         "peg_height_mm": 6.0,
         "min_wall_after_mm": 5.5266
       },
-      "checkpoint_id": "chk-000012-1db9f0e4",
-      "checkpoint_chain_hash": "55045dfbbebfcf5b0f5ef23130122db86f005580c0ed04d9fd6bb48a650c779b",
-      "checkpoint_scene_sha256": "75d21e5417f2a3380b301d98e0b15ed310294f9d9aa508f388cde5923d6007ce"
+      "checkpoint_id": "chk-000022-084c4c7d",
+      "checkpoint_chain_hash": "28d88747c1e51e64083794f4f72d5d9d0e1cfdec349f6a7d87ef0a607f193bda",
+      "checkpoint_scene_sha256": "2fa78d979b0d7f9c613be42c0c414c4f1c89d32f46f420fbf97e4d369747379c"
     },
     {
       "id": "12_scar_heal",
@@ -908,12 +909,13 @@
       "min_wall_after_mm": 6.0,
       "metrics": {
         "healed_vertices": 468,
+        "max_vertex_delta_mm": 1.25074,
         "roughness_before_mm": 0.02575,
         "roughness_after_mm": 0.00813,
         "roughness_reduction_pct": 68.44
       },
-      "checkpoint_id": "chk-000013-3b37bfa4",
-      "checkpoint_chain_hash": "0ffb24fb45b0c7bd6bf7032db552a94de068ffb3ec29e1a3eed7be086450be1b",
+      "checkpoint_id": "chk-000024-757431ff",
+      "checkpoint_chain_hash": "2cb93967020b68e4824bafd3e94a0b6159bed594ffb96e929e090ed712539967",
       "checkpoint_scene_sha256": "e2853640511465dd2c4ae1b2ed49460e7ca149bbafd72cecb783603358cbb372"
     },
     {
@@ -968,11 +970,15 @@
       "min_wall_after_mm": 33.3964,
       "metrics": {
         "removed_islands": 2,
+        "merged_verts": 0,
         "removed_loose_verts": 0,
-        "filled_boundary_edges": 8
+        "removed_loose_edges": 0,
+        "filled_boundary_edges": 8,
+        "normals_flipped": 0,
+        "changed": true
       },
-      "checkpoint_id": "chk-000014-d9ef38fb",
-      "checkpoint_chain_hash": "9bf72931b728dc6d0352a9fce8617a0932c9f3dcc5fbabb92ad747a3503bf198",
+      "checkpoint_id": "chk-000026-376c366a",
+      "checkpoint_chain_hash": "57085f404d7cbd610449728f9a797d11e8c3144025d26358c4d96430a66a2946",
       "checkpoint_scene_sha256": "4928a9f6a639b39c574bee38e5f15f1a6e9330ac1b5631186195650dd07747fc"
     },
     {
@@ -1001,28 +1007,28 @@
         "score": 0.986328
       },
       "after_mesh_stats": {
-        "triangle_count": 1634,
-        "vertex_count": 819,
+        "triangle_count": 1642,
+        "vertex_count": 823,
         "bounds_mm": [
           40.0,
-          42.37,
+          42.84,
           40.0
         ],
-        "volume_cm3": 33.515,
+        "volume_cm3": 33.5569,
         "manifold": true,
         "watertight": true,
         "non_manifold_edges": 0,
         "boundary_edges": 0,
         "floating_island_count": 0,
-        "min_wall_mm": 3.09,
-        "score": 0.987576
+        "min_wall_mm": 4.4696,
+        "score": 0.987637
       },
       "volume_before_cm3": 33.2215,
-      "volume_after_cm3": 33.515,
-      "volume_delta_cm3": 0.2935,
+      "volume_after_cm3": 33.5569,
+      "volume_delta_cm3": 0.3354,
       "manifold": true,
       "watertight": true,
-      "min_wall_after_mm": 3.09,
+      "min_wall_after_mm": 4.4696,
       "metrics": {
         "primitives_welded": [
           "spike_stud",
@@ -1031,9 +1037,9 @@
         ],
         "component_count": 1
       },
-      "checkpoint_id": "chk-000017-5b00e639",
-      "checkpoint_chain_hash": "ac6ee3bcc0027a2638a74d3fda4f62418c9d4f15e64ae54501147e7980058511",
-      "checkpoint_scene_sha256": "922433208b2fcfe5850122e122d3a83742ea50a7269b9d62d1b3aabcda563272"
+      "checkpoint_id": "chk-000030-e8e89e96",
+      "checkpoint_chain_hash": "4d80a40f055d9c85d05bd2395dfa50808f0ba7b02545a8610395c4849b608b43",
+      "checkpoint_scene_sha256": "b4cde7aa6ab7f22fadd412bb843a15e4e313fc7e5075e2d244911174c2834331"
     },
     {
       "id": "15_masked_trellis_weld",
@@ -1058,7 +1064,7 @@
         "non_manifold_edges": 0,
         "boundary_edges": 0,
         "floating_island_count": 0,
-        "min_wall_mm": 22.2912,
+        "min_wall_mm": 21.3778,
         "score": 0.978209
       },
       "after_mesh_stats": {
@@ -1085,14 +1091,15 @@
       "watertight": true,
       "min_wall_after_mm": 11.0457,
       "metrics": {
-        "trellis_checkpoint_id": "chk-000018-d060d84d",
+        "trellis_checkpoint_id": "chk-000001-db46c7f4",
         "trellis_asset_sha256": "d689dba1727bf0a12b0cf0671c2d22b3e0e34a5ae3752b26c948f021d8f06bd0",
         "trellis_attempts": 1,
+        "worker_backend": "trellis2-dry-run-cpu",
         "dry_run": true,
         "volume_delta_cm3": 0.9242
       },
-      "checkpoint_id": "chk-000019-39ea281d",
-      "checkpoint_chain_hash": "003bc7dcf7711aaf6343ba50ea03b8b6cb1b148484f364c0772a88a2363a8f00",
+      "checkpoint_id": "chk-000032-9fb52d79",
+      "checkpoint_chain_hash": "2d80a351254b2ff425b609fced1eb0c6578ecf18af048993e6c728eaaf3a9c75",
       "checkpoint_scene_sha256": "294e8984c17257af8ff30b4e8c17fb8d1bbfe8cc45eddd8f4bc6020d55c3902e"
     },
     {
@@ -1106,9 +1113,9 @@
       "after_png": "tiles/16_prompt_alpha_stamp_after.png",
       "vertex_deltas": {
         "same_topology": true,
-        "moved_verts": 867,
-        "mean_delta_mm": 0.5162,
-        "max_delta_mm": 2.1569
+        "moved_verts": 876,
+        "mean_delta_mm": 0.7839,
+        "max_delta_mm": 2.0743
       },
       "before_mesh_stats": {
         "triangle_count": 28812,
@@ -1133,9 +1140,9 @@
         "bounds_mm": [
           44.0,
           44.0,
-          10.263
+          10.011
         ],
-        "volume_cm3": 14.6679,
+        "volume_cm3": 14.8656,
         "manifold": true,
         "watertight": true,
         "non_manifold_edges": 0,
@@ -1145,29 +1152,29 @@
         "score": 1.0
       },
       "volume_before_cm3": 14.3129,
-      "volume_after_cm3": 14.6679,
-      "volume_delta_cm3": 0.355,
+      "volume_after_cm3": 14.8656,
+      "volume_delta_cm3": 0.5527,
       "manifold": true,
       "watertight": true,
       "min_wall_after_mm": 6.0,
       "metrics": {
-        "alpha_id": "overlapping_dragon_scales_stamp_e5a2a26e19",
-        "alpha_sha256": "e5a2a26e191b5ec11eb503f4381a1f40f5ff2889c3116390613c651c8c65313d",
+        "alpha_id": "overlapping_dragon_scales_stamp_6be424d864",
+        "alpha_sha256": "6be424d8649bd1a8521fa38655e745f83f72b1957b352359affae87ab17137e4",
         "alpha_mode": "stamp",
         "alpha_midlevel": 0.0,
-        "affected_verts": 864,
+        "affected_verts": 876,
         "clamped_verts": 0,
         "border_verts_checked": 496,
         "max_border_displacement_mm": 0.0,
-        "max_interior_displacement_mm": 2.1569,
+        "max_interior_displacement_mm": 2.0743,
         "min_wall_floor_mm": 1.2,
         "min_wall_after_mm": 6.0,
         "border_max_error": 0.0,
-        "unique_u16_levels": 9751,
+        "unique_u16_levels": 10696,
         "brush_bind": {
           "brush_name": "AtlasMatrixStamp",
           "texture_name": "AtlasAlphaTex_overlapping_dragon_scale",
-          "image_name": "overlapping_dragon_scales_stamp_e5a2a26e19_16bit.png",
+          "image_name": "overlapping_dragon_scales_stamp_6be424d864_16bit.png",
           "colorspace": "Non-Color",
           "bit_depth": 16,
           "map_mode": "VIEW_PLANE",
@@ -1176,9 +1183,9 @@
           "sample_bias": -0.0
         }
       },
-      "checkpoint_id": "chk-000021-d4b0c58c",
-      "checkpoint_chain_hash": "fb501fa030534036d475357736723a8c3aa5919bbf771a6a4050f819b0db79b4",
-      "checkpoint_scene_sha256": "076b18cba743e93beaaee88e41126fb2f4623629506d7471de568206e602cb30"
+      "checkpoint_id": "chk-000035-0ef91c06",
+      "checkpoint_chain_hash": "a85e47058ba440c775a0958aca416d770bcdc334ff3d69c1bee4c4f2ca60185a",
+      "checkpoint_scene_sha256": "f354a1c016acd9213173bb9bc544cf6ce2198d3ea11b898341ab7d9f3a7c904f"
     },
     {
       "id": "17_seamless_alpha_rake",
@@ -1191,9 +1198,9 @@
       "after_png": "tiles/17_seamless_alpha_rake_after.png",
       "vertex_deltas": {
         "same_topology": true,
-        "moved_verts": 1110,
-        "mean_delta_mm": 0.2957,
-        "max_delta_mm": 1.7534
+        "moved_verts": 1114,
+        "mean_delta_mm": 0.4795,
+        "max_delta_mm": 1.8287
       },
       "before_mesh_stats": {
         "triangle_count": 28812,
@@ -1216,41 +1223,41 @@
         "triangle_count": 28812,
         "vertex_count": 14408,
         "bounds_mm": [
-          44.055,
+          44.068,
           44.0,
-          9.68
+          9.903
         ],
-        "volume_cm3": 14.5636,
+        "volume_cm3": 14.7427,
         "manifold": true,
         "watertight": true,
         "non_manifold_edges": 0,
         "boundary_edges": 0,
         "floating_island_count": 0,
-        "min_wall_mm": 3.4862,
+        "min_wall_mm": 6.0,
         "score": 1.0
       },
       "volume_before_cm3": 14.3129,
-      "volume_after_cm3": 14.5636,
-      "volume_delta_cm3": 0.2507,
+      "volume_after_cm3": 14.7427,
+      "volume_delta_cm3": 0.4298,
       "manifold": true,
       "watertight": true,
-      "min_wall_after_mm": 3.4862,
+      "min_wall_after_mm": 6.0,
       "metrics": {
-        "alpha_id": "battle_damaged_chainmail_rake_8699670bd4",
-        "alpha_sha256": "8699670bd4a0cdedb9ceabb8aa2f8aa7939ad9199264223cb7921f04dfb0dd99",
+        "alpha_id": "battle_damaged_chainmail_rake_3937a73167",
+        "alpha_sha256": "3937a731675d672b9a6cb6cfc02c61f6838671b4f897bc18c2fbd5c6fcfe344a",
         "alpha_mode": "rake",
         "stroke_length_mm": 40.533,
         "tile_repeats": 5.07,
-        "affected_verts": 1100,
-        "clamped_verts": 153,
-        "max_displacement_mm": 1.7534,
+        "affected_verts": 1114,
+        "clamped_verts": 0,
+        "max_displacement_mm": 1.8287,
         "seam_max_diff": 0.0,
         "min_wall_floor_mm": 1.2,
-        "min_wall_after_mm": 3.4862,
+        "min_wall_after_mm": 6.0,
         "brush_bind": {
           "brush_name": "AtlasMatrixRake",
           "texture_name": "AtlasAlphaTex_battle_damaged_chainmail",
-          "image_name": "battle_damaged_chainmail_rake_8699670bd4_16bit.png",
+          "image_name": "battle_damaged_chainmail_rake_3937a73167_16bit.png",
           "colorspace": "Non-Color",
           "bit_depth": 16,
           "map_mode": "TILED",
@@ -1259,9 +1266,9 @@
           "sample_bias": -0.0
         }
       },
-      "checkpoint_id": "chk-000023-a0044257",
-      "checkpoint_chain_hash": "7915f0ed8fff3584bc43225636c392af62ae9e2b0444cca2a1d28ecf42c4ca8c",
-      "checkpoint_scene_sha256": "47d6243d5560e71b2d1f9450700b6338057cdbce31264ea083aff840b7bb83c0"
+      "checkpoint_id": "chk-000038-206260da",
+      "checkpoint_chain_hash": "979a32a680eff45e95191efa609f19f38bfcc8f07243725187afa3368abf5186",
+      "checkpoint_scene_sha256": "cee7b3f7b6aacf5bc69bcb1c3b69ec82db9a5c83bb35b885cc44a5b569790804"
     },
     {
       "id": "18_photo_to_alpha",
@@ -1308,7 +1315,7 @@
         "non_manifold_edges": 0,
         "boundary_edges": 0,
         "floating_island_count": 0,
-        "min_wall_mm": 6.0,
+        "min_wall_mm": 2.2088,
         "score": 1.0
       },
       "volume_before_cm3": 14.3129,
@@ -1316,7 +1323,7 @@
       "volume_delta_cm3": 0.5101,
       "manifold": true,
       "watertight": true,
-      "min_wall_after_mm": 6.0,
+      "min_wall_after_mm": 2.2088,
       "metrics": {
         "alpha_id": "heraldic_crest_from_shadow_p_stamp_5dadb55094",
         "alpha_sha256": "5dadb55094c44f6d2af8d3bc10b990654fd7eeef3acd0fcd704ccef9800e42ce",
@@ -1328,7 +1335,7 @@
         "max_border_displacement_mm": 0.0,
         "max_interior_displacement_mm": 2.1426,
         "min_wall_floor_mm": 1.2,
-        "min_wall_after_mm": 6.0,
+        "min_wall_after_mm": 2.2088,
         "shadow_gradient_before": 0.5441,
         "shadow_gradient_after": 0.1304,
         "shadow_gradient_reduction_pct": 76.04,
@@ -1346,8 +1353,8 @@
           "sample_bias": -0.0
         }
       },
-      "checkpoint_id": "chk-000025-311ef4e5",
-      "checkpoint_chain_hash": "79d886a7f820fc55a99dbc422a1cb852aa43e7e1b6b8cb3f74f4b53416b7ebbd",
+      "checkpoint_id": "chk-000041-051553d8",
+      "checkpoint_chain_hash": "d909b8800e5f0f76352f30f612896d1dd41d0f6e25c204bbfda34a65219f1e44",
       "checkpoint_scene_sha256": "bca997b9e75fa3462ddcc9650fd61a7aaa0bcb175e520eff25c843e4673c0aca"
     }
   ],
@@ -1400,6 +1407,7 @@
               "overlay_modes": [],
               "alpha_prompt": "",
               "alpha_photo_path": "",
+              "alpha_photo_requested": false,
               "alpha_mode": "stamp",
               "alpha_midlevel": 0.0,
               "alpha_mapping": "ANCHORED"
@@ -1460,6 +1468,7 @@
               "overlay_modes": [],
               "alpha_prompt": "",
               "alpha_photo_path": "",
+              "alpha_photo_requested": false,
               "alpha_mode": "stamp",
               "alpha_midlevel": 0.0,
               "alpha_mapping": "ANCHORED"
@@ -1510,14 +1519,14 @@
             "swatch_png": "swatches/w1_melted_wax_cand_B.png",
             "vertex_deltas": {
               "same_topology": true,
-              "moved_verts": 1003,
-              "mean_delta_mm": 0.3682,
-              "max_delta_mm": 1.1865
+              "moved_verts": 1001,
+              "mean_delta_mm": 0.2663,
+              "max_delta_mm": 1.1616
             },
-            "volume_delta_cm3": -0.3991,
+            "volume_delta_cm3": -0.0649,
             "manifold": true,
             "watertight": true,
-            "min_wall_after_mm": 1.5708
+            "min_wall_after_mm": 1.5764
           },
           {
             "slot": "C",
@@ -1531,16 +1540,16 @@
               "mean_delta_mm": null,
               "max_delta_mm": null
             },
-            "volume_delta_cm3": 0.4388,
+            "volume_delta_cm3": 0.4482,
             "manifold": true,
             "watertight": true,
-            "min_wall_after_mm": 1.8101
+            "min_wall_after_mm": 2.6098
           }
         ],
         "blend_AB": {
           "ok": true,
           "swatch_png": "swatches/w1_melted_wax_blend_AB.png",
-          "volume_delta_cm3": 0.6199,
+          "volume_delta_cm3": 0.9584,
           "manifold": true,
           "watertight": true
         },
@@ -1577,9 +1586,12 @@
             "z_min_mm": 0.0,
             "volume_cm3": 14.3114,
             "min_wall_mm": 6.0,
-            "p05_wall_mm": 6.8674,
-            "wall_sample_count": 2178,
+            "face_min_wall_mm": 6.0,
+            "vertex_min_wall_mm": 6.0644,
+            "p05_wall_mm": 6.9118,
+            "wall_sample_count": 19604,
             "thin_wall_face_count": 0,
+            "thin_wall_vertex_count": 0,
             "thin_wall_face_ratio": 0.0,
             "overhang_face_ratio": 0.0,
             "score": 1.0,
@@ -1620,14 +1632,14 @@
             "swatch_png": "swatches/w2_cyber_organic_cand_B.png",
             "vertex_deltas": {
               "same_topology": true,
-              "moved_verts": 905,
-              "mean_delta_mm": 0.575,
-              "max_delta_mm": 2.206
+              "moved_verts": 904,
+              "mean_delta_mm": 0.5628,
+              "max_delta_mm": 2.3049
             },
-            "volume_delta_cm3": 0.7284,
+            "volume_delta_cm3": 0.7048,
             "manifold": true,
             "watertight": true,
-            "min_wall_after_mm": 1.4483
+            "min_wall_after_mm": 1.5227
           },
           {
             "slot": "C",
@@ -1650,7 +1662,7 @@
         "blend_AB": {
           "ok": true,
           "swatch_png": "swatches/w2_cyber_organic_blend_AB.png",
-          "volume_delta_cm3": 1.3622,
+          "volume_delta_cm3": 1.3532,
           "manifold": true,
           "watertight": true
         },
@@ -1689,14 +1701,14 @@
             "swatch_png": "swatches/w3_beat_up_cape_cand_B.png",
             "vertex_deltas": {
               "same_topology": true,
-              "moved_verts": 855,
-              "mean_delta_mm": 0.2378,
-              "max_delta_mm": 1.1992
+              "moved_verts": 856,
+              "mean_delta_mm": 0.217,
+              "max_delta_mm": 1.1929
             },
-            "volume_delta_cm3": -0.0252,
+            "volume_delta_cm3": -0.0248,
             "manifold": true,
             "watertight": true,
-            "min_wall_after_mm": 1.2215
+            "min_wall_after_mm": 1.2965
           },
           {
             "slot": "C",
@@ -1706,20 +1718,20 @@
             "swatch_png": "swatches/w3_beat_up_cape_cand_C.png",
             "vertex_deltas": {
               "same_topology": false,
-              "moved_verts": 8406,
+              "moved_verts": 8404,
               "mean_delta_mm": null,
               "max_delta_mm": null
             },
-            "volume_delta_cm3": 0.4432,
+            "volume_delta_cm3": 0.4512,
             "manifold": true,
             "watertight": true,
-            "min_wall_after_mm": 1.6711
+            "min_wall_after_mm": 2.5143
           }
         ],
         "blend_AB": {
           "ok": true,
           "swatch_png": "swatches/w3_beat_up_cape_blend_AB.png",
-          "volume_delta_cm3": -0.1269,
+          "volume_delta_cm3": -0.1246,
           "manifold": true,
           "watertight": true
         },
@@ -1759,10 +1771,10 @@
             "vertex_deltas": {
               "same_topology": true,
               "moved_verts": 349,
-              "mean_delta_mm": 0.2974,
-              "max_delta_mm": 1.0409
+              "mean_delta_mm": 0.2723,
+              "max_delta_mm": 1.0593
             },
-            "volume_delta_cm3": 0.104,
+            "volume_delta_cm3": 0.101,
             "manifold": true,
             "watertight": true,
             "min_wall_after_mm": 6.0
@@ -1782,13 +1794,13 @@
             "volume_delta_cm3": 0.576,
             "manifold": true,
             "watertight": true,
-            "min_wall_after_mm": 5.7033
+            "min_wall_after_mm": 5.7028
           }
         ],
         "blend_AB": {
           "ok": true,
           "swatch_png": "swatches/w4_squish_crispy_blend_AB.png",
-          "volume_delta_cm3": 0.5252,
+          "volume_delta_cm3": 0.5267,
           "manifold": true,
           "watertight": true
         },
@@ -1828,13 +1840,13 @@
             "vertex_deltas": {
               "same_topology": true,
               "moved_verts": 839,
-              "mean_delta_mm": 0.2776,
-              "max_delta_mm": 1.1694
+              "mean_delta_mm": 0.2772,
+              "max_delta_mm": 1.183
             },
-            "volume_delta_cm3": 0.0601,
+            "volume_delta_cm3": 0.0557,
             "manifold": true,
             "watertight": true,
-            "min_wall_after_mm": 1.6332
+            "min_wall_after_mm": 6.0
           },
           {
             "slot": "C",
@@ -1848,16 +1860,16 @@
               "mean_delta_mm": null,
               "max_delta_mm": null
             },
-            "volume_delta_cm3": 0.1991,
+            "volume_delta_cm3": 0.3016,
             "manifold": true,
             "watertight": true,
-            "min_wall_after_mm": 1.8027
+            "min_wall_after_mm": 2.5845
           }
         ],
         "blend_AB": {
           "ok": true,
           "swatch_png": "swatches/w5_eldritch_barnacles_blend_AB.png",
-          "volume_delta_cm3": 0.3279,
+          "volume_delta_cm3": 0.3276,
           "manifold": true,
           "watertight": true
         },
@@ -2110,18 +2122,18 @@
   "verified_ledger": {
     "ok": true,
     "errors": [],
-    "checkpoint_count": 74,
-    "head_checkpoint_id": "chk-000074-3af17585",
-    "head_chain_hash": "c0b9affd7ef9c635d10e5c2b200359c08a27f594285885361965fb8434cd384c"
+    "checkpoint_count": 109,
+    "head_checkpoint_id": "chk-000109-a4c49235",
+    "head_chain_hash": "7af97feb1050e741bf5b74a064dbb661b7b1ba187d66634971f22246c173f288"
   },
   "contact_sheets": {
     "main_18_brush_sheet": "docs/screenshots/omni_brush_full_matrix_contact_sheet.png",
     "main_18_brush_size_px": "1636x2040",
-    "main_18_brush_bytes": 1176875,
-    "main_18_brush_sha256": "31241cf6f02771b4dddb59c7617eca25e259daced7371f16ccd44d5775f08b51",
+    "main_18_brush_bytes": 1173986,
+    "main_18_brush_sha256": "7307e3e29cb4daf8e21cb979ef239e2e71fc969c7891b0ac14f861d43f98fa5f",
     "weird_multicandidate_sheet": "docs/screenshots/weird_prompts_multicandidate_swatches.png",
     "weird_multicandidate_size_px": "1224x1594",
-    "weird_multicandidate_bytes": 843020,
-    "weird_multicandidate_sha256": "cca99dcab4fddaaa68c95234a00d354ca98bf4b19c8fe10132ee877641b8c954"
+    "weird_multicandidate_bytes": 846689,
+    "weird_multicandidate_sha256": "26ed7ded19a1afe6a1c2d3278e0db26858f8fef6668aa48d72152c6a3a2c50c0"
   }
 }

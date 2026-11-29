@@ -2,7 +2,7 @@
   "schema": "atlas-omni-input-typed-e2e/v2",
   "binary_version_line": "Atlas Forge 5.2.5 LTS",
   "renderer": "headless (background, 0 GPUs)",
-  "captured_at_utc": "2026-11-29T21:30:56Z",
+  "captured_at_utc": "2026-11-29T22:48:47Z",
   "execution_mode": "background_python_operator_dispatch (see x11_space_keymap_report.json for real X11 key/mouse injection)",
   "all_checks_passed": true,
   "checks": {
@@ -101,26 +101,26 @@
     "wall_floor_cannot_be_weakened_by_prompt": {
       "ok": true,
       "last_op_ok": true,
-      "min_wall_after_mm": 1.2,
+      "min_wall_after_mm": 1.225,
       "hard_floor_mm": 1.2
     },
     "aimed_cursor_brush": {
       "ok": true,
       "aim_source": "3d_cursor",
-      "min_wall_mm": 6.2832,
-      "baseline_checkpoint_id": "chk-000001-566ab299"
+      "min_wall_mm": 6.1215,
+      "baseline_checkpoint_id": "chk-000001-7918b103"
     },
     "aimed_d_sketch_world_and_clears": {
       "ok": true,
       "aim_source": "d_sketch_world",
       "stroke_cleared_after_use": true,
-      "min_wall_mm": 6.2832
+      "min_wall_mm": 6.1215
     },
     "typed_alpha_stamp_metrics_match": {
       "ok": true,
-      "actual_max_delta_mm": 2.0072,
-      "reported_max_interior_displacement_mm": 2.0072,
-      "min_wall_mm": 6.3906
+      "actual_max_delta_mm": 1.9768,
+      "reported_max_interior_displacement_mm": 1.9768,
+      "min_wall_mm": 6.1363
     },
     "typed_alpha_from_photo": {
       "ok": true,
@@ -128,8 +128,8 @@
     },
     "typed_alpha_rake_crisp_and_exact": {
       "ok": true,
-      "actual_max_delta_mm": 1.2763,
-      "reported_max_displacement_mm": 1.2763,
+      "actual_max_delta_mm": 1.1193,
+      "reported_max_displacement_mm": 1.1193,
       "min_wall_mm": 8.0
     },
     "typed_fork_keepZ_rejected_and_discard_preserves_attrs": {
@@ -155,7 +155,7 @@
     "typed_blend_AB_sequential": {
       "ok": true,
       "composition_mode": "sequential_A_then_B_patch_application",
-      "min_wall_mm": 8.0
+      "min_wall_mm": 1.3342
     },
     "typed_cut_enforces_wall_floor": {
       "ok": true,
@@ -165,12 +165,12 @@
       "ok": true,
       "offline_failed_closed": true,
       "dryrun_backend": "local_trellis_server_dry_run_http_loopback_0_gpus",
-      "dryrun_reason": "Omni-Brush masked_trellis_weld (3d_cursor): local TRELLIS boolean weld (dry-run) (chk-000013-f87be6eb)"
+      "dryrun_reason": "TRELLIS (dry-run) weld verified (chk-000008-bb559c42)"
     },
     "typed_rollback_safe_and_preserves_attrs": {
       "ok": true,
       "mismatched_object_refused": true,
-      "target_checkpoint_id": "chk-000001-566ab299",
+      "target_checkpoint_id": "chk-000001-7918b103",
       "quantized_sha256_match": true,
       "attrs_before": {
         "uv_layers": 1,
@@ -183,15 +183,80 @@
         "mat1_faces": 50
       },
       "ledger_chain_valid": true,
-      "total_checkpoints": 13
+      "total_checkpoints": 8
     },
-    "repair_rollback_and_empty_audit_failure": {
+    "repair_wall_guard_noop_and_rollback": {
       "ok": true,
-      "good_repair_ok": true,
+      "clean_cube_refused_zero_ckpts": true,
+      "hole_cube_repaired": true,
+      "thin_0p5mm_refused": true,
       "failed_repair_restored_mesh": true,
       "empty_scene_audit_sets_failure": true
+    },
+    "trellis_without_dryrun_env_clean_and_labeled": {
+      "ok": true,
+      "receipt_label": "TRELLIS (dry-run) weld verified (chk-000002-0e9807e1)",
+      "leftover_candidates": []
+    },
+    "full_attribute_and_shapekey_preservation": {
+      "ok": true,
+      "failed_commands_untouched": true,
+      "accepted_brush_preserves_all_attrs": true,
+      "rollback_restores_all_attrs": true,
+      "sig": {
+        "sharp": 406,
+        "seams": 290,
+        "has_custom_normals": true,
+        "vcol": 1,
+        "uv": 1,
+        "vgroups": 1,
+        "mats": [
+          "M0",
+          "M1"
+        ],
+        "mat1_faces": 254,
+        "shape_keys": [
+          [
+            "Basis",
+            0
+          ],
+          [
+            "Bulge",
+            113
+          ]
+        ]
+      }
+    },
+    "single_vertex_pit_caught_and_rejected": {
+      "ok": true,
+      "measured_min_wall_mm": 0.3,
+      "brush_rejected": true
+    },
+    "no_verified_receipt_for_noop": {
+      "ok": true,
+      "results": {
+        "/heal radius 6mm": true,
+        "/keep": true,
+        "/inspect": true,
+        "/stamp": true
+      },
+      "checkpoints_written": 0
+    },
+    "ledger_isolation_migration_parent_and_cut_discard": {
+      "ok": true,
+      "first_save_migration": true,
+      "rollback_brush_discard_parent": true,
+      "same_folder_blend_isolation": true,
+      "cut_active_and_discard": true
+    },
+    "alpha_distinct_spaced_photo_and_brush_dispatch": {
+      "ok": true,
+      "distinct_alpha_count": 7,
+      "spaced_photo_ok": true,
+      "missing_photo_refused": true,
+      "brush_hollow_kind": "sculpt"
     }
   },
   "release_tarball_name": "atlas-forge-5.2.5-linux-x64.tar.gz",
-  "release_tarball_sha256": "2e445acb5fce1a8ef1fbe836f77f1788cb912fded3aea911c5aec75a6e19af72"
+  "release_tarball_sha256": "b6cb1968251b175e42c2b860c8d962eaead08b79d2e7c75bdd5045590f6c218f"
 }

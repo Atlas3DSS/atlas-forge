@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Build and cryptographically verify Atlas Creative Suite Open Starter & Pro Studio Packs.
 
 Generates pure-data .atlaspack.zip bundles (ZERO executable code; strict GPLv3 <-> Commercial Data
@@ -59,7 +59,8 @@ def build_starter_pack(
         stage = Path(td)
         file_specs: list[dict[str, Any]] = []
 
-        # 1. Generate 5 verified 16-bit grayscale sculpt alphas (exact 0.0 border/seam)
+        # 1. Generate 5 genuinely distinct verified 16-bit grayscale sculpt alphas (exact 0.0 border/seam)
+        seen_png_shas: dict[str, str] = {}
         for slug, prompt, mode, desc in STARTER_ALPHAS:
             raw_hf = synthesize_procedural_alpha_heightfield(prompt, size=alpha_size, seed=42)
             proc = postprocess_sculpt_alpha(
@@ -70,8 +71,20 @@ def build_starter_pack(
                 seed=42,
                 delight_photo=False,
             )
+            if proc.png16_sha256 in seen_png_shas:
+                raise RuntimeError(
+                    f"Starter pack alpha collision: {slug!r} matched {seen_png_shas[proc.png16_sha256]!r} ({proc.png16_sha256})"
+                )
+            seen_png_shas[proc.png16_sha256] = slug
             png_rel = Path(proc.png16_path).relative_to(stage).as_posix()
             meta_rel = Path(proc.meta_path).relative_to(stage).as_posix()
+            # Strip build-time absolute /tmp staging paths from packaged alpha_meta.json
+            meta_obj = json.loads(Path(proc.meta_path).read_text(encoding="utf-8"))
+            meta_obj.pop("png16_path", None)
+            meta_obj.pop("meta_path", None)
+            meta_obj["png16_relpath"] = png_rel
+            meta_obj["meta_relpath"] = meta_rel
+            _write_json(Path(proc.meta_path), meta_obj)
             file_specs.append(
                 {
                     "relpath": png_rel,

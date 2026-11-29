@@ -10,13 +10,20 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import asdict, dataclass, field
+import hashlib
+import json
 import math
+import os
 from pathlib import Path
 import re
+import shutil
+import struct
+import tempfile
 from typing import Any
+import uuid
 
 from .geometry_audit import audit_bmesh_object, repair_bmesh_object, score_geometry_audit
-from .ipc_client import AtlasIngineClient
+from .ipc_client import AtlasIngineClient, sha256_file
 from .sculpt_alpha import (
     ProcessedSculptAlpha,
     decode_png_luminance,
@@ -58,6 +65,7 @@ class OmniBrushProgram:
     # Synthesized / Photo-to-Sculpt-Alpha fields
     alpha_prompt: str = ""
     alpha_photo_path: str = ""
+    alpha_photo_requested: bool = False
     alpha_mode: str = "stamp"  # "stamp" (Mode A radial 0 border) | "rake" (Mode B seamless tile)
     alpha_midlevel: float = 0.0  # 0.0 (emboss-only) | 0.5 (carve+emboss)
     alpha_mapping: str = "ANCHORED"  # ANCHORED | VIEW_PLANE | TILED | RAKE
@@ -79,6 +87,72 @@ def _extract_mm(text: str, patterns: tuple[str, ...], default: float) -> float:
             except (ValueError, IndexError):
                 pass
     return default
+
+
+def _extract_photo_path(raw: str, low: str) -> tuple[str, bool]:
+    """Extract photo path for /alpha from photo ..., supporting quotes, spaces, relative, and bare filenames.
+
+    Returns (photo_path, photo_requested). When photo_requested is True, callers MUST fail closed if
+    photo_path is missing or unreadable (never silently fall back to procedural synthesis).
+    """
+    explicit_req = bool(re.search(r"\b(?:from|using|with)\s+(?:this\s+)?(?:photo|image)\b", low))
+
+    # 1. Quoted path after photo/image keyword (handles spaces, relative paths, bare filenames)
+    m_q = re.search(r"""(?:(?:from|using|with)\s+(?:this\s+)?(?:photo|image)|photo)\s+(['"])(.+?)\1""", raw, re.IGNORECASE)
+    if m_q:
+        return m_q.group(2).strip(), True
+
+    # 2. Unquoted path after photo/image keyword ending in a recognized image extension (supports spaces & relative paths)
+    m_u = re.search(
+        r"""(?:(?:from|using|with)\s+(?:this\s+)?(?:photo|image)|photo)\s+(.+?\.(?:png|jpe?g|webp|bmp|tiff?|exr))(?=\s|$)""",
+        raw,
+        re.IGNORECASE,
+    )
+    if m_u:
+        return m_u.group(1).strip().strip("'\""), True
+
+    # 3. Explicit 'from photo ...' without recognized extension -> capture token(s) up to option keyword so caller fails closed
+    if explicit_req:
+        m_any = re.search(
+            r"""\b(?:from|using|with)\s+(?:this\s+)?(?:photo|image)\s+(.+?)(?=\s+(?:radius|size|strength|intensity|min(?:imum)?\s*wall|wall\s*(?:floor|guard|>=?)|>=|midlevel|stamp|rake)\b|$)""",
+            raw,
+            re.IGNORECASE,
+        )
+        tok = m_any.group(1).strip().strip("'\"") if m_any else ""
+        return tok, True
+
+    # 4. Quoted or unquoted image file path anywhere in the prompt (without 'from photo')
+    m_q2 = re.search(r"""(['"])([^'"]+\.(?:png|jpe?g|webp|bmp|tiff?|exr))\1""", raw, re.IGNORECASE)
+    if m_q2:
+        return m_q2.group(2).strip(), True
+    m_bare = re.search(r"""(?:^|\s)((?:[/~.]|[A-Za-z0-9_-]+/)?[^\s'"]+\.(?:png|jpe?g|webp|bmp|tiff?|exr))(?=\s|$)""", raw, re.IGNORECASE)
+    if m_bare:
+        return m_bare.group(1).strip(), True
+
+    return "", False
+
+
+def _classify_sculpt_brush_kind(low: str) -> str:
+    """Classify strictly among tactile sculpt brush kinds (never surgery/alpha/trellis/diag)."""
+    if ("mask" in low and any(w in low for w in ("thicken", "extrud", "extract", "plate", "shell", "armor", "raise"))) or "mask_thicken" in low:
+        return "mask_thicken"
+    if any(w in low for w in ("grab", "drag", "pull", "snake hook")):
+        return "grab"
+    if "pinch" in low or "sharpen ridge" in low or "tighten edge" in low:
+        return "pinch"
+    if "scrape" in low or "shave" in low or "plane down" in low:
+        return "scrape"
+    if "flatten" in low or "level" in low:
+        return "flatten"
+    if "crease" in low or "groove" in low or "wrinkle" in low or "carve line" in low or "carve" in low:
+        return "crease"
+    if "inflate" in low or "plump" in low or "puff" in low or "bulge" in low:
+        return "inflate"
+    if "smooth" in low or "relax" in low or "blend" in low:
+        return "smooth"
+    if any(w in low for w in ("clay", "draw", "build", "add strips", "sculpt up")):
+        return "clay"
+    return "sculpt"
 
 
 HARD_MIN_WALL_FLOOR_MM = 1.2
@@ -233,14 +307,29 @@ def compile_omni_brush_prompt(prompt: str, *, default_min_wall_mm: float = HARD_
             min_wall_floor_mm=min_wall,
             stamp_primitive=part,
         )
+    if slash_cmd == "/brush":
+        body_low = raw[len("/brush"):].strip().lower()
+        return OmniBrushProgram(
+            brush_kind=_classify_sculpt_brush_kind(body_low),
+            raw_prompt=raw,
+            radius_mm=radius_mm,
+            strength=strength,
+            falloff=falloff,
+            symmetry=tuple(sym),
+            min_wall_floor_mm=min_wall,
+        )
     if slash_cmd == "/alpha":
-        alpha_mode = "rake" if any(w in low for w in ("rake", "tile", "chainmail", "scale", "stitch", "stroke", "seamless")) else "stamp"
-        if "stamp" in low or "anchored" in low or "rune" in low or "from photo" in low:
+        photo_path, photo_requested = _extract_photo_path(raw, low)
+        if re.match(r"^/alpha\s+rake\b", low):
+            alpha_mode = "rake"
+        elif re.match(r"^/alpha\s+stamp\b", low) or photo_requested:
             alpha_mode = "stamp"
-        midlevel = 0.5 if any(w in low for w in ("carve", "rune", "chipped", "engrave", "crack", "torn", "midlevel 0.5")) else 0.0
+        else:
+            alpha_mode = "rake" if any(w in low for w in ("rake", "tile", "chainmail", "scale", "stitch", "stroke", "seamless")) else "stamp"
+            if "stamp" in low or "anchored" in low or "rune" in low:
+                alpha_mode = "stamp"
+        midlevel = 0.5 if any(w in low for w in ("carve", "rune", "chipped", "engrave", "crack", "torn", "gouge", "midlevel 0.5")) else 0.0
         mapping = "TILED" if alpha_mode == "rake" else "ANCHORED"
-        m_photo = re.search(r"([/~][^\s'\"]+\.(?:png|jpg|jpeg|webp))", raw, re.IGNORECASE)
-        photo_path = m_photo.group(1) if m_photo else ""
         return OmniBrushProgram(
             brush_kind="sculpt_alpha",
             raw_prompt=raw,
@@ -251,6 +340,7 @@ def compile_omni_brush_prompt(prompt: str, *, default_min_wall_mm: float = HARD_
             min_wall_floor_mm=min_wall,
             alpha_prompt=raw[len("/alpha"):].strip() or raw,
             alpha_photo_path=photo_path,
+            alpha_photo_requested=photo_requested,
             alpha_mode=alpha_mode,
             alpha_midlevel=midlevel,
             alpha_mapping=mapping,
@@ -258,13 +348,12 @@ def compile_omni_brush_prompt(prompt: str, *, default_min_wall_mm: float = HARD_
 
     # Synthesized / photo-to-sculpt-alpha intent ("make my brush an alpha of ...", "alpha from photo ...")
     if any(w in low for w in ("alpha", "heightmap", "dragon scale", "nordic rune", "chainmail", "torn leather", "from photo", "this photo")):
+        photo_path, photo_requested = _extract_photo_path(raw, low)
         alpha_mode = "rake" if any(w in low for w in ("rake", "tile", "chainmail", "scale", "stitch", "stroke", "seamless")) else "stamp"
-        if "stamp" in low or "anchored" in low or "rune" in low:
+        if "stamp" in low or "anchored" in low or "rune" in low or photo_requested:
             alpha_mode = "stamp"
-        midlevel = 0.5 if any(w in low for w in ("carve", "rune", "chipped", "engrave", "crack", "torn", "midlevel 0.5")) else 0.0
+        midlevel = 0.5 if any(w in low for w in ("carve", "rune", "chipped", "engrave", "crack", "torn", "gouge", "midlevel 0.5")) else 0.0
         mapping = "TILED" if alpha_mode == "rake" else "ANCHORED"
-        m_photo = re.search(r"([/~][^\s'\"]+\.(?:png|jpg|jpeg|webp))", raw, re.IGNORECASE)
-        photo_path = m_photo.group(1) if m_photo else ""
         return OmniBrushProgram(
             brush_kind="sculpt_alpha",
             raw_prompt=raw,
@@ -275,6 +364,7 @@ def compile_omni_brush_prompt(prompt: str, *, default_min_wall_mm: float = HARD_
             min_wall_floor_mm=min_wall,
             alpha_prompt=raw,
             alpha_photo_path=photo_path,
+            alpha_photo_requested=photo_requested,
             alpha_mode=alpha_mode,
             alpha_midlevel=midlevel,
             alpha_mapping=mapping,
@@ -473,6 +563,231 @@ class SurgeryResult:
         return asdict(self)
 
 
+def _ensure_object_uuid(obj: Any) -> str:
+    """Ensure a stable per-object UUID custom property so ledger checkpoints never overwrite another object."""
+    uid = str(obj.get("atlas_object_uuid") or "").strip() if hasattr(obj, "get") else ""
+    if not uid:
+        uid = str(uuid.uuid4())
+        try:
+            obj["atlas_object_uuid"] = uid
+        except Exception:
+            pass
+    return uid
+
+
+def _exact_mesh_coords_sha256(verts: list[tuple[float, float, float]] | list[list[float]], faces: list[tuple[int, ...]] | list[list[int]]) -> str:
+    """Exact full-precision IEEE-754 vertex+face SHA-256 (detects sub-0.01 mm snapshot tampering)."""
+    h = hashlib.sha256()
+    h.update(struct.pack("<II", len(verts), len(faces)))
+    for v in verts:
+        h.update(struct.pack("<3d", float(v[0]), float(v[1]), float(v[2])))
+    for f in faces:
+        h.update(struct.pack("<I", len(f)))
+        for idx in f:
+            h.update(struct.pack("<I", int(idx)))
+    return h.hexdigest()
+
+
+def _clone_mesh_backup(obj: Any) -> dict[str, Any]:
+    """Losslessly clone full Blender Mesh datablock + object vertex groups + world matrix for atomic rollback.
+
+    Preserves 100% of sharp edges, UV seams, custom split normals, color attributes, shape keys,
+    UV layers, materials, smooth flags, vertex groups, and world transform.
+    """
+    mesh = obj.data
+    vg_names = [g.name for g in getattr(obj, "vertex_groups", [])]
+    vg_weights: list[list[tuple[int, float]]] = []
+    if vg_names:
+        for v in mesh.vertices:
+            vg_weights.append([(int(ge.group), float(ge.weight)) for ge in v.groups])
+    return {
+        "mesh": mesh.copy(),
+        "mesh_name": mesh.name,
+        "matrix_world": obj.matrix_world.copy() if hasattr(obj, "matrix_world") else None,
+        "vertex_groups": vg_names,
+        "vertex_group_weights": vg_weights,
+        "active_shape_key_index": int(getattr(obj, "active_shape_key_index", 0)),
+    }
+
+
+def _restore_vertex_groups(obj: Any, vg_names: list[str], vg_weights: list[Any]) -> None:
+    if not hasattr(obj, "vertex_groups"):
+        return
+    obj.vertex_groups.clear()
+    groups = [obj.vertex_groups.new(name=str(gname)) for gname in vg_names]
+    if groups and len(vg_weights) == len(obj.data.vertices):
+        for v_idx, entries in enumerate(vg_weights):
+            for g_idx, w in entries:
+                gi = int(g_idx)
+                if 0 <= gi < len(groups):
+                    groups[gi].add([v_idx], float(w), "REPLACE")
+
+
+def _restore_mesh_backup(obj: Any, backup: dict[str, Any] | None) -> None:
+    """Atomically swap the untouched cloned Mesh datablock, vertex groups, and matrix_world back onto obj."""
+    import bpy
+
+    if not backup:
+        return
+    bmesh_db = backup.get("mesh")
+    if bmesh_db is not None:
+        old_mesh = obj.data
+        obj.data = bmesh_db
+        backup["mesh"] = None
+        if old_mesh is not None and old_mesh != bmesh_db and old_mesh.users == 0:
+            bpy.data.meshes.remove(old_mesh)
+        try:
+            obj.data.name = str(backup.get("mesh_name") or obj.data.name)
+        except Exception:
+            pass
+    if backup.get("matrix_world") is not None and hasattr(obj, "matrix_world"):
+        obj.matrix_world = backup["matrix_world"].copy()
+    if "vertex_groups" in backup:
+        _restore_vertex_groups(obj, backup["vertex_groups"], backup.get("vertex_group_weights") or [])
+    if obj.data.shape_keys is not None and "active_shape_key_index" in backup:
+        try:
+            obj.active_shape_key_index = int(backup["active_shape_key_index"])
+        except Exception:
+            pass
+    obj.data.update()
+    try:
+        bpy.context.view_layer.update()
+    except Exception:
+        pass
+
+
+def _discard_mesh_backup(backup: dict[str, Any] | None) -> None:
+    """Release an unused backup Mesh datablock cleanly so zero orphan meshes or shape keys accumulate."""
+    import bpy
+
+    if not backup:
+        return
+    bmesh_db = backup.get("mesh")
+    backup["mesh"] = None
+    if bmesh_db is not None and getattr(bmesh_db, "users", 0) == 0:
+        try:
+            bpy.data.meshes.remove(bmesh_db)
+        except Exception:
+            pass
+
+
+def _apply_vertex_coords_in_place(obj: Any, new_coords_by_idx: dict[int, Any]) -> None:
+    """Mutate only moved vertex coordinates in-place on obj.data (and relative shape keys if present).
+
+    Never calls bm.to_mesh(obj.data), so sharp edges, UV seams, custom split normals, color attributes,
+    shape keys, UVs, vertex groups, materials, and smooth flags remain 100% intact.
+    """
+    from mathutils import Vector
+
+    mesh = obj.data
+    verts = mesh.vertices
+    sk = getattr(mesh, "shape_keys", None)
+    key_blocks = list(sk.key_blocks) if (sk is not None and len(sk.key_blocks) > 0) else []
+    basis = key_blocks[0] if key_blocks else None
+
+    for idx, raw_co in new_coords_by_idx.items():
+        new_co = Vector(raw_co)
+        if basis is not None and idx < len(basis.data):
+            delta = new_co - basis.data[idx].co
+            basis.data[idx].co = new_co
+            for kb in key_blocks[1:]:
+                if idx < len(kb.data):
+                    kb.data[idx].co = kb.data[idx].co + delta
+        if idx < len(verts):
+            verts[idx].co = new_co
+    mesh.update()
+
+
+def _write_blend_datablock_file(mesh_db: Any, dest_path: Path) -> str:
+    """Persist a Blender Mesh datablock atomically to a compressed .blend sidecar and return its SHA-256."""
+    import bpy
+
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_blend = dest_path.with_name(f".{dest_path.stem}.{os.getpid()}.tmp.blend")
+    try:
+        bpy.data.libraries.write(str(tmp_blend), {mesh_db}, compress=True, fake_user=False)
+        os.replace(tmp_blend, dest_path)
+    finally:
+        if tmp_blend.exists():
+            try:
+                tmp_blend.unlink()
+            except Exception:
+                pass
+    return sha256_file(dest_path)
+
+
+def _load_blend_datablock_onto_obj(obj: Any, blend_path: Path, snap: dict[str, Any]) -> bool:
+    """Load a full-fidelity Mesh datablock from mesh_backup.blend onto obj and rebind materials cleanly."""
+    import bpy
+
+    before_mats = set(bpy.data.materials.keys())
+    with bpy.data.libraries.load(str(blend_path), link=False) as (data_from, data_to):
+        if not data_from.meshes:
+            return False
+        data_to.meshes = [data_from.meshes[0]]
+    loaded_mesh = data_to.meshes[0] if data_to.meshes else None
+    if loaded_mesh is None:
+        return False
+
+    # Rebind material slots IN PLACE to existing scene materials by name (NEVER call .clear(), which zeroes polygon.material_index!)
+    if "materials" in snap:
+        mat_names = list(snap["materials"])
+        for i, mname in enumerate(mat_names):
+            target_mat = bpy.data.materials.get(mname) if mname else None
+            if i < len(loaded_mesh.materials):
+                loaded_mesh.materials[i] = target_mat
+            else:
+                loaded_mesh.materials.append(target_mat)
+        while len(loaded_mesh.materials) > len(mat_names):
+            loaded_mesh.materials.pop()
+    mat_idx = snap.get("material_indices") or []
+    if len(mat_idx) == len(loaded_mesh.polygons):
+        loaded_mesh.polygons.foreach_set("material_index", mat_idx)
+    # Remove any newly imported duplicate materials that are now unreferenced
+    for m in list(bpy.data.materials):
+        if m.name not in before_mats and m.users == 0:
+            try:
+                bpy.data.materials.remove(m)
+            except Exception:
+                pass
+
+    old_mesh = obj.data
+    orig_name = old_mesh.name if old_mesh is not None else loaded_mesh.name
+    obj.data = loaded_mesh
+    if old_mesh is not None and old_mesh != loaded_mesh and old_mesh.users == 0:
+        bpy.data.meshes.remove(old_mesh)
+    try:
+        loaded_mesh.name = orig_name
+    except Exception:
+        pass
+    if "vertex_groups" in snap:
+        _restore_vertex_groups(obj, snap["vertex_groups"], snap.get("vertex_group_weights") or [])
+    if obj.data.shape_keys is not None and "active_shape_key_index" in snap:
+        try:
+            obj.active_shape_key_index = int(snap["active_shape_key_index"])
+        except Exception:
+            pass
+    obj.data.update()
+    return True
+
+
+def _reject_if_shape_keys(obj: Any, brush_kind: str, before: dict[str, Any]) -> SurgeryResult | None:
+    """Fail closed cleanly before boolean/topology surgery when a mesh carries shape keys."""
+    if getattr(obj.data, "shape_keys", None) is not None:
+        return SurgeryResult(
+            ok=False,
+            brush_kind=brush_kind,
+            accepted=False,
+            rolled_back=True,
+            checkpoint_id=None,
+            proposal_state="failed",
+            before_audit=before,
+            after_audit=before,
+            reason=f"{brush_kind} does not support meshes with shape keys; apply or remove shape keys first (no changes made)",
+        )
+    return None
+
+
 def _snapshot_mesh(obj: Any) -> dict[str, Any]:
     """Capture full mesh state: verts, faces, UV layers, vertex groups & weights, materials, material_index, use_smooth."""
     mesh = obj.data
@@ -498,6 +813,9 @@ def _snapshot_mesh(obj: Any) -> dict[str, Any]:
     mat_world = [list(float(c) for c in row) for row in obj.matrix_world] if hasattr(obj, "matrix_world") else None
     return {
         "object_name": str(getattr(obj, "name", "Mesh")),
+        "object_uuid": _ensure_object_uuid(obj),
+        "exact_coords_sha256": _exact_mesh_coords_sha256(verts, faces),
+        "active_shape_key_index": int(getattr(obj, "active_shape_key_index", 0)),
         "verts": verts,
         "faces": faces,
         "materials": materials,
@@ -570,9 +888,11 @@ def _restore_mesh(obj: Any, snap: dict[str, Any]) -> None:
 
 
 def _apply_manifold_boolean(target_obj: Any, cutter_obj: Any, operation: str) -> None:
-    """Apply exact Blender MANIFOLD boolean modifier and clean up."""
+    """Apply exact Blender MANIFOLD boolean modifier and clean up (fail-closed on shape keys)."""
     import bpy
 
+    if getattr(target_obj.data, "shape_keys", None) is not None:
+        raise RuntimeError("Boolean surgery does not support meshes with shape keys; apply or remove shape keys first")
     mod = target_obj.modifiers.new(name=f"AtlasBool_{operation}", type="BOOLEAN")
     mod.operation = operation
     mod.object = cutter_obj
@@ -581,18 +901,62 @@ def _apply_manifold_boolean(target_obj: Any, cutter_obj: Any, operation: str) ->
             mod.solver = "MANIFOLD"
         except TypeError:
             mod.solver = "EXACT"
-    bpy.ops.object.select_all(action="DESELECT")
-    target_obj.select_set(True)
-    bpy.context.view_layer.objects.active = target_obj
-    bpy.ops.object.modifier_apply(modifier=mod.name)
+    try:
+        bpy.ops.object.select_all(action="DESELECT")
+        target_obj.select_set(True)
+        bpy.context.view_layer.objects.active = target_obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    except Exception:
+        try:
+            if mod.name in target_obj.modifiers:
+                target_obj.modifiers.remove(target_obj.modifiers[mod.name])
+        except Exception:
+            pass
+        raise
 
 
-def _save_full_snapshot_to_ledger(ledger: AtlasVerifiedLedger, ckpt_id: str, snap: dict[str, Any], geometry_sha256: str) -> None:
+def _save_full_snapshot_to_ledger(
+    ledger: AtlasVerifiedLedger,
+    ckpt_id: str,
+    snap: dict[str, Any],
+    geometry_sha256: str,
+    *,
+    mesh_datablock: Any = None,
+    prewritten_blend_path: Path | None = None,
+    blend_sha256: str = "",
+) -> None:
+    ckpt = ledger.get_checkpoint(ckpt_id)
+    snap_dir = (ledger.root / ckpt["snapshot_dir"]) if ckpt is not None else None
+    blend_rel = ""
+    if snap_dir is not None:
+        dest_blend = snap_dir / "mesh_backup.blend"
+        if prewritten_blend_path is not None and prewritten_blend_path.is_file():
+            shutil.move(str(prewritten_blend_path), str(dest_blend))
+            if not blend_sha256:
+                blend_sha256 = sha256_file(dest_blend)
+            blend_rel = "mesh_backup.blend"
+        elif mesh_datablock is not None:
+            blend_sha256 = _write_blend_datablock_file(mesh_datablock, dest_blend)
+            blend_rel = "mesh_backup.blend"
+
     extra = {
         k: snap[k]
-        for k in ("materials", "material_indices", "use_smooth", "uv_layers", "vertex_groups", "vertex_group_weights")
+        for k in (
+            "object_uuid",
+            "exact_coords_sha256",
+            "active_shape_key_index",
+            "materials",
+            "material_indices",
+            "use_smooth",
+            "uv_layers",
+            "vertex_groups",
+            "vertex_group_weights",
+        )
         if k in snap
     }
+    if blend_rel:
+        extra["blend_datablock_file"] = blend_rel
+        extra["blend_datablock_sha256"] = blend_sha256
     ledger.save_mesh_snapshot(
         ckpt_id,
         object_name=str(snap.get("object_name") or "Mesh"),
@@ -612,10 +976,8 @@ def _backoff_mesh_for_wall_floor(
 ) -> tuple[dict[str, Any], int]:
     """Centralized wall-thickness safety backoff shared by sculpt strokes, alpha stamps, and alpha rakes.
 
-    Phase 1 (steps 0..7): localize offending faces via BVH raycast and relax ONLY vertices belonging
-    to thin faces/ridges (preserves crisp surrounding sculpted relief).
-    Phase 2 (steps 8..13): monotonic uniform scale-back of remaining displaced vertices if needed,
-    terminating cleanly at 0.0 on step 13 if the base mesh itself is thinner than eff_floor_mm.
+    Updates vertex coordinates strictly IN PLACE (preserving sharp edges, seams, custom normals,
+    color attributes, shape keys, UVs, groups, and materials) and checks EVERY face AND vertex.
     """
     import bmesh
     from mathutils.bvhtree import BVHTree
@@ -625,92 +987,180 @@ def _backoff_mesh_for_wall_floor(
         return after, 0
 
     cur_mw = after.get("min_wall_mm")
-    if cur_mw is not None and float(cur_mw) >= eff_floor_mm - 1e-3:
+    if cur_mw is not None and float(cur_mw) >= eff_floor_mm:
         return after, 0
 
     per_vert_scale: dict[int, float] = {idx: 1.0 for idx in orig_co}
     clamped_set: set[int] = set()
     eps = 1e-5
+    v_eps = 2e-5
     wm = obj.matrix_world
 
-    # Phase 1: targeted relaxation of locally thin ridge/crater vertices
-    for _step in range(8):
+    # Phase 1: targeted relaxation of locally thin ridge/pit vertices (all faces + all vertices)
+    for _step in range(10):
         cur_mw = after.get("min_wall_mm")
-        if cur_mw is not None and float(cur_mw) >= eff_floor_mm - 1e-3:
+        if cur_mw is not None and float(cur_mw) >= eff_floor_mm:
             break
         bm = bmesh.new()
         bm.from_mesh(obj.data)
         bm.verts.ensure_lookup_table()
         bm.verts.index_update()
         bm.faces.ensure_lookup_table()
-        # Audit thin faces in world space (exact match to audit_bmesh_object)
         bm_w = bm.copy()
         bm_w.transform(wm)
         bmesh.ops.triangulate(bm_w, faces=bm_w.faces[:])
         bm_w.verts.ensure_lookup_table()
         bm_w.verts.index_update()
         bm_w.faces.ensure_lookup_table()
+        bm_w.normal_update()
         bvh = BVHTree.FromBMesh(bm_w)
 
         thin_v_indices: set[int] = set()
-        # Map triangulated world-space verts back by matching proximity or face indices
         for f in bm_w.faces:
             if f.calc_area() <= 1e-12:
                 continue
             n = f.normal
             c = f.calc_center_median()
-            hit_loc, _hn, _hi, hit_dist = bvh.ray_cast(c - n * eps, -n)
-            if hit_loc is not None and hit_dist is not None:
+            hit_loc, hn, _hi, hit_dist = bvh.ray_cast(c - n * eps, -n)
+            if hit_loc is not None and hit_dist is not None and (hn is None or hn.dot(n) < -0.25):
                 w_mm = (hit_dist + eps) * 1000.0
                 if w_mm < eff_floor_mm + 0.08:
                     for fv in f.verts:
                         if fv.index < len(bm.verts) and fv.index in orig_co:
                             thin_v_indices.add(fv.index)
+        for v in bm_w.verts:
+            vn = v.normal
+            if vn.length < 0.5:
+                continue
+            hit_loc, hn, _hi, hit_dist = bvh.ray_cast(v.co - vn * v_eps, -vn)
+            if hit_loc is not None and hit_dist is not None and (hn is None or hn.dot(vn) < -0.25):
+                w_mm = (hit_dist + v_eps) * 1000.0
+                if w_mm < eff_floor_mm + 0.08 and v.index < len(bm.verts) and v.index in orig_co:
+                    thin_v_indices.add(v.index)
         bm_w.free()
 
         if not thin_v_indices:
             bm.free()
             break
 
-        # Include 1-ring displaced neighbors so relaxed ridges stay smooth
         expanded: set[int] = set(thin_v_indices)
         for vi in thin_v_indices:
             for e in bm.verts[vi].link_edges:
                 ov = e.other_vert(bm.verts[vi]).index
                 if ov in orig_co:
                     expanded.add(ov)
+        bm.free()
 
+        updates: dict[int, Any] = {}
         for vi in expanded:
             per_vert_scale[vi] *= 0.62 if vi in thin_v_indices else 0.80
-            bm.verts[vi].co = orig_co[vi] + target_delta[vi] * per_vert_scale[vi]
+            updates[vi] = orig_co[vi] + target_delta[vi] * per_vert_scale[vi]
             clamped_set.add(vi)
 
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        bm.to_mesh(obj.data)
-        obj.data.update()
-        bm.free()
+        _apply_vertex_coords_in_place(obj, updates)
         after = audit_bmesh_object(obj, min_wall_threshold_mm=eff_floor_mm)
 
     # Phase 2: fallback uniform monotonic scale-back if any thin region persists
-    for step_idx in range(8):
+    for step_idx in range(10):
         cur_mw = after.get("min_wall_mm")
-        if cur_mw is not None and float(cur_mw) >= eff_floor_mm - 1e-3:
+        if cur_mw is not None and float(cur_mw) >= eff_floor_mm:
             break
-        factor = 0.0 if step_idx == 7 else 0.65
-        bm2 = bmesh.new()
-        bm2.from_mesh(obj.data)
-        bm2.verts.ensure_lookup_table()
+        factor = 0.0 if step_idx == 9 else 0.65
+        updates2: dict[int, Any] = {}
         for idx, oco in orig_co.items():
             per_vert_scale[idx] *= factor
-            bm2.verts[idx].co = oco + target_delta[idx] * per_vert_scale[idx]
+            updates2[idx] = oco + target_delta[idx] * per_vert_scale[idx]
             clamped_set.add(idx)
-        bmesh.ops.recalc_face_normals(bm2, faces=bm2.faces[:])
-        bm2.to_mesh(obj.data)
-        obj.data.update()
-        bm2.free()
+        _apply_vertex_coords_in_place(obj, updates2)
         after = audit_bmesh_object(obj, min_wall_threshold_mm=eff_floor_mm)
 
     return after, len(clamped_set)
+
+
+def _ckpt_belongs_to_object(ledger: AtlasVerifiedLedger, ckpt: dict[str, Any], obj_uuid: str, obj_name: str) -> bool:
+    vr = ckpt.get("verification_report") or {}
+    c_uid = str(vr.get("object_uuid") or "").strip()
+    if c_uid:
+        return bool(obj_uuid and c_uid == obj_uuid)
+    snap = ledger.load_mesh_snapshot(ckpt["id"])
+    if snap is not None:
+        s_uid = str(snap.get("object_uuid") or "").strip()
+        if s_uid:
+            return bool(obj_uuid and s_uid == obj_uuid)
+        return str(snap.get("object_name") or "") == obj_name
+    c_name = str(vr.get("object_name") or "").strip()
+    return bool(c_name and c_name == obj_name)
+
+
+def _baseline_verification_state(audit: dict[str, Any]) -> str:
+    mw = audit.get("min_wall_mm")
+    ok = (
+        bool(audit.get("manifold", False))
+        and bool(audit.get("watertight", False))
+        and int(audit.get("floating_island_count", 0)) == 0
+        and mw is not None
+        and float(mw) >= HARD_MIN_WALL_FLOOR_MM
+    )
+    return "verified" if ok else "unverified"
+
+
+def _ensure_object_baseline_in_ledger(
+    ledger: AtlasVerifiedLedger,
+    *,
+    obj_uuid: str,
+    obj_name: str,
+    before_audit: dict[str, Any],
+    pre_snapshot: dict[str, Any],
+    pre_mesh_datablock: Any = None,
+) -> str:
+    """Ensure this specific object has a snapshot-bearing baseline checkpoint and return its parent checkpoint ID."""
+    head = ledger.get_head()
+    if head is not None and _ckpt_belongs_to_object(ledger, head, obj_uuid, obj_name) and ledger.load_mesh_snapshot(head["id"]) is not None:
+        return str(head["id"])
+
+    existing_for_obj = [
+        c for c in ledger.list_checkpoints()
+        if _ckpt_belongs_to_object(ledger, c, obj_uuid, obj_name)
+        and ledger.load_mesh_snapshot(c["id"]) is not None
+    ]
+    if existing_for_obj:
+        return str(existing_for_obj[-1]["id"])
+
+    base_sha = str(before_audit.get("geometry_sha256") or ("0" * 64))
+    base_exact = str(pre_snapshot.get("exact_coords_sha256") or _exact_mesh_coords_sha256(pre_snapshot["verts"], pre_snapshot["faces"]))
+    tmp_blend: Path | None = None
+    blend_sha = ""
+    if pre_mesh_datablock is not None:
+        tmp_blend = ledger.snapshots_dir / f".base_{os.getpid()}_{uuid.uuid4().hex[:6]}.tmp.blend"
+        blend_sha = _write_blend_datablock_file(pre_mesh_datablock, tmp_blend)
+
+    b_state = _baseline_verification_state(before_audit)
+    b_report: dict[str, Any] = {
+        "after": before_audit,
+        "baseline": True,
+        "object_name": obj_name,
+        "object_uuid": obj_uuid,
+        "exact_coords_sha256": base_exact,
+    }
+    if blend_sha:
+        b_report["blend_datablock_sha256"] = blend_sha
+    b_ckpt = ledger.append_checkpoint(
+        label=f"baseline {obj_name}",
+        scene_sha256=base_sha,
+        source_channel="manual",
+        verification=b_state,
+        verification_report=b_report,
+        advance_head=True,
+    )
+    _save_full_snapshot_to_ledger(
+        ledger,
+        b_ckpt["id"],
+        pre_snapshot,
+        base_sha,
+        prewritten_blend_path=tmp_blend,
+        blend_sha256=blend_sha,
+    )
+    return str(b_ckpt["id"])
 
 
 def _commit_surgery_ledger(
@@ -724,8 +1174,11 @@ def _commit_surgery_ledger(
     min_wall_floor_mm: float = HARD_MIN_WALL_FLOOR_MM,
     obj: Any = None,
     pre_snapshot: dict[str, Any] | None = None,
+    pre_backup: dict[str, Any] | None = None,
     extra_failures: list[str] | None = None,
     metrics: dict[str, Any] | None = None,
+    source_channel: str = "manual",
+    extra_report: dict[str, Any] | None = None,
 ) -> tuple[bool, str | None, str]:
     eff_floor = max(HARD_MIN_WALL_FLOOR_MM, float(min_wall_floor_mm))
     failures: list[str] = list(extra_failures or [])
@@ -733,58 +1186,96 @@ def _commit_surgery_ledger(
         failures.append("failed manifold invariant")
     if require_watertight and not after_audit.get("watertight", False):
         failures.append("failed watertight invariant")
+    if int(after_audit.get("floating_island_count", 0)) > 0:
+        failures.append(f"floating islands detected ({after_audit.get('floating_island_count')})")
     mw = after_audit.get("min_wall_mm")
     if mw is None:
         failures.append(f"min_wall_mm unmeasured (fail-closed against floor {eff_floor:.3f}mm)")
-    elif float(mw) < eff_floor - 1e-3:
+    elif float(mw) < eff_floor:
         failures.append(f"min_wall_mm {float(mw):.4f} < floor {eff_floor:.4f}")
     ok_geom = len(failures) == 0
     reason = "verified" if ok_geom else ("rolled back: " + "; ".join(failures))
     if ledger is None:
         return ok_geom, None, reason
-    # Only record initial baseline checkpoint on the FIRST accepted commit so rejected/no-op calls write 0 checkpoints!
-    if ok_geom and pre_snapshot is not None and not ledger.list_checkpoints():
-        base_sha = str(before_audit.get("geometry_sha256") or ("0" * 64))
-        b_ckpt = ledger.append_checkpoint(
-            label=f"baseline {pre_snapshot.get('object_name', 'mesh')}",
-            scene_sha256=base_sha,
-            source_channel="manual",
-            verification="verified",
-            verification_report={"after": before_audit, "baseline": True},
-            advance_head=True,
+
+    obj_name = str(getattr(obj, "name", None) or (pre_snapshot or {}).get("object_name") or "Mesh")
+    obj_uuid = _ensure_object_uuid(obj) if obj is not None else str((pre_snapshot or {}).get("object_uuid") or "")
+
+    parent_ckpt_id: str | None = None
+    if ok_geom and pre_snapshot is not None:
+        pre_mesh_db = pre_backup.get("mesh") if pre_backup else None
+        parent_ckpt_id = _ensure_object_baseline_in_ledger(
+            ledger,
+            obj_uuid=obj_uuid,
+            obj_name=obj_name,
+            before_audit=before_audit,
+            pre_snapshot=pre_snapshot,
+            pre_mesh_datablock=pre_mesh_db,
         )
-        _save_full_snapshot_to_ledger(ledger, b_ckpt["id"], pre_snapshot, base_sha)
+
+    snap_now: dict[str, Any] | None = None
+    tmp_after_blend: Path | None = None
+    after_blend_sha = ""
+    after_exact_sha = ""
+    if ok_geom and obj is not None:
+        snap_now = _snapshot_mesh(obj)
+        after_exact_sha = str(snap_now["exact_coords_sha256"])
+        tmp_after_blend = ledger.snapshots_dir / f".post_{os.getpid()}_{uuid.uuid4().hex[:6]}.tmp.blend"
+        after_blend_sha = _write_blend_datablock_file(obj.data, tmp_after_blend)
+
+    v_report: dict[str, Any] = {
+        "before": before_audit,
+        "after": after_audit,
+        "metrics": metrics or {},
+        "reason": reason,
+        "object_name": obj_name,
+        "object_uuid": obj_uuid,
+        "parent_checkpoint_id": parent_ckpt_id,
+    }
+    if after_exact_sha:
+        v_report["exact_coords_sha256"] = after_exact_sha
+    if after_blend_sha:
+        v_report["blend_datablock_sha256"] = after_blend_sha
+    if extra_report:
+        v_report.update(extra_report)
+
     ckpt = ledger.append_checkpoint(
         label=label,
         scene_sha256=str(after_audit.get("geometry_sha256") or ("0" * 64)),
-        source_channel="manual",
+        source_channel=source_channel,
         verification="verified" if ok_geom else "failed",
-        verification_report={"before": before_audit, "after": after_audit, "metrics": metrics or {}, "reason": reason},
+        verification_report=v_report,
         advance_head=ok_geom,
     )
-    if ok_geom and obj is not None:
-        snap_now = _snapshot_mesh(obj)
-        _save_full_snapshot_to_ledger(ledger, ckpt["id"], snap_now, str(after_audit.get("geometry_sha256") or ""))
+    if ok_geom and snap_now is not None:
+        _save_full_snapshot_to_ledger(
+            ledger,
+            ckpt["id"],
+            snap_now,
+            str(after_audit.get("geometry_sha256") or ""),
+            prewritten_blend_path=tmp_after_blend,
+            blend_sha256=after_blend_sha,
+        )
+    elif tmp_after_blend is not None and tmp_after_blend.exists():
+        tmp_after_blend.unlink(missing_ok=True)
     return ok_geom, ckpt["id"], reason
 
 
 def ensure_baseline_checkpoint(obj: Any, ledger: AtlasVerifiedLedger) -> dict[str, Any] | None:
-    """Ensure the ledger starts with a verified full-attribute geometry snapshot of the unmodified mesh."""
-    if ledger.list_checkpoints():
-        return ledger.get_head()
+    """Ensure the ledger has a full-fidelity baseline snapshot for this specific object."""
+    obj_uuid = _ensure_object_uuid(obj)
+    obj_name = str(getattr(obj, "name", "Mesh"))
     audit = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
     snap = _snapshot_mesh(obj)
-    sha = str(audit.get("geometry_sha256") or ("0" * 64))
-    ckpt = ledger.append_checkpoint(
-        label=f"baseline {getattr(obj, 'name', 'mesh')}",
-        scene_sha256=sha,
-        source_channel="manual",
-        verification="verified",
-        verification_report={"after": audit, "baseline": True},
-        advance_head=True,
+    ckpt_id = _ensure_object_baseline_in_ledger(
+        ledger,
+        obj_uuid=obj_uuid,
+        obj_name=obj_name,
+        before_audit=audit,
+        pre_snapshot=snap,
+        pre_mesh_datablock=obj.data,
     )
-    _save_full_snapshot_to_ledger(ledger, ckpt["id"], snap, sha)
-    return ckpt
+    return ledger.get_checkpoint(ckpt_id)
 
 
 def restore_mesh_from_checkpoint(
@@ -792,25 +1283,48 @@ def restore_mesh_from_checkpoint(
     ledger: AtlasVerifiedLedger,
     checkpoint_id_or_seq: str | int | None = None,
 ) -> SurgeryResult:
-    """Restore full mesh state (verts, faces, UVs, vertex groups, materials) from a Verified Ledger snapshot.
+    """Restore full-fidelity mesh state (all attributes + world matrix) from a Verified Ledger snapshot.
 
-    Refuses to overwrite a mismatched active object and fails closed on missing/empty expected SHA-256.
+    Enforces object UUID ownership, snapshot checkpoint_id match, quantized + exact-float SHA-256
+    integrity, and .blend datablock SHA-256 verification BEFORE touching obj (atomic rollback on error).
     """
+    import bpy
     from mathutils import Matrix
 
     before = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
+    obj_uuid = str(obj.get("atlas_object_uuid") or "").strip() if hasattr(obj, "get") else ""
+    obj_name = str(getattr(obj, "name", ""))
     target_ckpt: dict[str, Any] | None = None
+    cut_objs_to_remove: list[str] = []
+
     if checkpoint_id_or_seq is None or str(checkpoint_id_or_seq).strip() == "":
         head = ledger.get_head()
-        head_seq = int(head["sequence"]) if head is not None else 999999999
-        verified_prev = [
-            c for c in ledger.list_checkpoints()
-            if c.get("verification") == "verified"
-            and int(c["sequence"]) < head_seq
-            and ledger.load_mesh_snapshot(c["id"]) is not None
-        ]
-        if verified_prev:
-            target_ckpt = verified_prev[-1]
+        # Follow explicit parent_checkpoint_id first so /rollback 2 -> brush -> /discard lands on ckpt 2 (not abandoned ckpt 3!)
+        if head is not None and _ckpt_belongs_to_object(ledger, head, obj_uuid, obj_name):
+            h_vr = head.get("verification_report") or {}
+            if h_vr.get("created_objects"):
+                cut_objs_to_remove = [str(n) for n in h_vr["created_objects"]]
+            parent_id = h_vr.get("parent_checkpoint_id")
+            if parent_id:
+                cand_parent = ledger.get_checkpoint(str(parent_id))
+                if (
+                    cand_parent is not None
+                    and cand_parent.get("verification") in ("verified", "unverified")
+                    and _ckpt_belongs_to_object(ledger, cand_parent, obj_uuid, obj_name)
+                    and ledger.load_mesh_snapshot(cand_parent["id"]) is not None
+                ):
+                    target_ckpt = cand_parent
+        if target_ckpt is None:
+            head_seq = int(head["sequence"]) if head is not None else 999999999
+            prev_list = [
+                c for c in ledger.list_checkpoints()
+                if c.get("verification") in ("verified", "unverified")
+                and int(c["sequence"]) < head_seq
+                and _ckpt_belongs_to_object(ledger, c, obj_uuid, obj_name)
+                and ledger.load_mesh_snapshot(c["id"]) is not None
+            ]
+            if prev_list:
+                target_ckpt = prev_list[-1]
     else:
         raw = str(checkpoint_id_or_seq).strip()
         if raw.isdigit():
@@ -821,6 +1335,11 @@ def restore_mesh_from_checkpoint(
                 matches = [c for c in ledger.list_checkpoints() if c["id"].startswith(raw)]
                 if len(matches) == 1:
                     target_ckpt = matches[0]
+        head_now = ledger.get_head()
+        if head_now is not None:
+            h_vr = head_now.get("verification_report") or {}
+            if h_vr.get("created_objects"):
+                cut_objs_to_remove = [str(n) for n in h_vr["created_objects"]]
 
     if target_ckpt is None:
         return SurgeryResult(
@@ -832,7 +1351,7 @@ def restore_mesh_from_checkpoint(
             proposal_state="failed",
             before_audit=before,
             after_audit=before,
-            reason=f"No restorable verified checkpoint found for {checkpoint_id_or_seq!r}",
+            reason=f"No restorable checkpoint found for {checkpoint_id_or_seq!r}",
         )
 
     snap = ledger.load_mesh_snapshot(target_ckpt["id"])
@@ -849,9 +1368,38 @@ def restore_mesh_from_checkpoint(
             reason=f"Checkpoint {target_ckpt['id']} has no stored mesh_snapshot.json.gz",
         )
 
-    # Safety guard: NEVER overwrite a different object!
+    # 1. Verify snapshot belongs to THIS checkpoint ID (reject swapped snapshot files!)
+    if str(snap.get("checkpoint_id") or "") != str(target_ckpt["id"]):
+        return SurgeryResult(
+            ok=False,
+            brush_kind="rollback",
+            accepted=False,
+            rolled_back=False,
+            checkpoint_id=target_ckpt["id"],
+            proposal_state="failed",
+            before_audit=before,
+            after_audit=before,
+            reason=f"Snapshot checkpoint_id {snap.get('checkpoint_id')!r} != ledger {target_ckpt['id']!r} (tamper/swap rejected)",
+        )
+
+    # 2. Verify object ownership by persistent object UUID (blocks renamed-object spoofing!)
+    vr = target_ckpt.get("verification_report") or {}
+    snap_obj_uuid = str(snap.get("object_uuid") or vr.get("object_uuid") or "").strip()
     snap_obj_name = str(snap.get("object_name") or "").strip()
-    if snap_obj_name and str(getattr(obj, "name", "")) != snap_obj_name:
+    if snap_obj_uuid:
+        if obj_uuid != snap_obj_uuid:
+            return SurgeryResult(
+                ok=False,
+                brush_kind="rollback",
+                accepted=False,
+                rolled_back=False,
+                checkpoint_id=target_ckpt["id"],
+                proposal_state="failed",
+                before_audit=before,
+                after_audit=before,
+                reason=f"Checkpoint {target_ckpt['id']} belongs to a different object (uuid mismatch; '{snap_obj_name}' vs active '{obj_name}')",
+            )
+    elif snap_obj_name and obj_name != snap_obj_name:
         return SurgeryResult(
             ok=False,
             brush_kind="rollback",
@@ -861,11 +1409,13 @@ def restore_mesh_from_checkpoint(
             proposal_state="failed",
             before_audit=before,
             after_audit=before,
-            reason=f"Checkpoint {target_ckpt['id']} belongs to object '{snap_obj_name}', not active object '{obj.name}'",
+            reason=f"Checkpoint {target_ckpt['id']} belongs to object '{snap_obj_name}', not active object '{obj_name}'",
         )
 
-    expected_sha = str(snap.get("geometry_sha256") or target_ckpt.get("scene_sha256") or "").strip()
-    if len(expected_sha) != 64 or expected_sha == ("0" * 64):
+    # 3. Verify BOTH snapshot & ledger geometry_sha256 are valid 64-hex and identical (rejects emptied or edited hashes!)
+    snap_sha = str(snap.get("geometry_sha256") or "").strip()
+    ckpt_sha = str(target_ckpt.get("scene_sha256") or "").strip()
+    if len(snap_sha) != 64 or snap_sha == ("0" * 64) or len(ckpt_sha) != 64 or ckpt_sha == ("0" * 64) or snap_sha != ckpt_sha:
         return SurgeryResult(
             ok=False,
             brush_kind="rollback",
@@ -875,20 +1425,79 @@ def restore_mesh_from_checkpoint(
             proposal_state="failed",
             before_audit=before,
             after_audit=before,
-            reason=f"Checkpoint {target_ckpt['id']} missing valid 64-char geometry_sha256 (fail-closed)",
+            reason=f"Checkpoint {target_ckpt['id']} snapshot geometry_sha256 mismatch or missing (fail-closed)",
+        )
+    expected_sha = ckpt_sha
+
+    # 4. Verify exact full-precision coordinate SHA-256 (catches even sub-0.01 mm edits BEFORE touching obj!)
+    computed_exact = _exact_mesh_coords_sha256(snap["verts"], snap["faces"])
+    snap_exact = str(snap.get("exact_coords_sha256") or "").strip()
+    ckpt_exact = str(vr.get("exact_coords_sha256") or "").strip()
+    if (snap_exact and snap_exact != computed_exact) or (ckpt_exact and ckpt_exact != computed_exact):
+        return SurgeryResult(
+            ok=False,
+            brush_kind="rollback",
+            accepted=False,
+            rolled_back=False,
+            checkpoint_id=target_ckpt["id"],
+            proposal_state="failed",
+            before_audit=before,
+            after_audit=before,
+            reason=f"Checkpoint {target_ckpt['id']} snapshot vertex/face tamper detected (exact_coords_sha256 mismatch)",
         )
 
-    pre_rb_snap = _snapshot_mesh(obj)
-    _restore_mesh(obj, snap)
-    if snap.get("matrix_world") and hasattr(obj, "matrix_world"):
-        try:
+    # 5. Verify full-fidelity .blend datablock backup SHA-256 if present
+    blend_rel = str(snap.get("blend_datablock_file") or "").strip()
+    blend_path: Path | None = None
+    if blend_rel:
+        cand_blend = ledger.root / target_ckpt["snapshot_dir"] / blend_rel
+        want_bsha = str(vr.get("blend_datablock_sha256") or snap.get("blend_datablock_sha256") or "").strip()
+        if not cand_blend.is_file() or (want_bsha and sha256_file(cand_blend) != want_bsha):
+            return SurgeryResult(
+                ok=False,
+                brush_kind="rollback",
+                accepted=False,
+                rolled_back=False,
+                checkpoint_id=target_ckpt["id"],
+                proposal_state="failed",
+                before_audit=before,
+                after_audit=before,
+                reason=f"Checkpoint {target_ckpt['id']} mesh_backup.blend missing or SHA-256 mismatch (fail-closed)",
+            )
+        blend_path = cand_blend
+
+    backup = _clone_mesh_backup(obj)
+    try:
+        loaded_full = False
+        if blend_path is not None:
+            loaded_full = _load_blend_datablock_onto_obj(obj, blend_path, snap)
+        if not loaded_full:
+            _restore_mesh(obj, snap)
+        if snap.get("matrix_world") and hasattr(obj, "matrix_world"):
             obj.matrix_world = Matrix(snap["matrix_world"])
-        except Exception:
-            pass
-    after = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
-    sha_match = (after.get("geometry_sha256") == expected_sha)
-    if not sha_match:
-        _restore_mesh(obj, pre_rb_snap)
+        bpy.context.view_layer.update()
+
+        after = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
+        restored_exact = _exact_mesh_coords_sha256(
+            [(float(v.co.x), float(v.co.y), float(v.co.z)) for v in obj.data.vertices],
+            [tuple(int(i) for i in p.vertices) for p in obj.data.polygons],
+        )
+        sha_match = (after.get("geometry_sha256") == expected_sha) and (not ckpt_exact or restored_exact == ckpt_exact)
+        if not sha_match:
+            _restore_mesh_backup(obj, backup)
+            return SurgeryResult(
+                ok=False,
+                brush_kind="rollback",
+                accepted=False,
+                rolled_back=False,
+                checkpoint_id=target_ckpt["id"],
+                proposal_state="failed",
+                before_audit=before,
+                after_audit=before,
+                reason=f"Rollback verification failed: restored geometry_sha256 {after.get('geometry_sha256')} != {expected_sha}",
+            )
+    except Exception as exc:
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind="rollback",
@@ -898,8 +1507,20 @@ def restore_mesh_from_checkpoint(
             proposal_state="failed",
             before_audit=before,
             after_audit=before,
-            reason=f"Rollback verification failed: restored quantized geometry_sha256 {after.get('geometry_sha256')} != {expected_sha}",
+            reason=f"Rollback failed cleanly (mesh & matrix restored): {exc}",
         )
+
+    _discard_mesh_backup(backup)
+    # Remove any cut child objects created by the rolled-back head checkpoint
+    for cname in cut_objs_to_remove:
+        if cname != obj.name:
+            co = bpy.data.objects.get(cname)
+            if co is not None:
+                cm = co.data if co.type == "MESH" else None
+                bpy.data.objects.remove(co, do_unlink=True)
+                if cm is not None and cm.users == 0:
+                    bpy.data.meshes.remove(cm, do_unlink=True)
+
     ledger.move_head(target_ckpt["id"])
     obj["atlas_proposal_state"] = "rolled_back"
     return SurgeryResult(
@@ -914,19 +1535,19 @@ def restore_mesh_from_checkpoint(
         metrics={
             "restored_checkpoint_id": target_ckpt["id"],
             "restored_sequence": target_ckpt["sequence"],
-            "object_name": snap_obj_name,
+            "object_name": snap_obj_name or obj_name,
             "expected_geometry_sha256": expected_sha,
             "restored_geometry_sha256": after.get("geometry_sha256"),
             "quantized_geometry_sha256_match": True,
-            "restored_vertex_count": len(snap["verts"]),
-            "restored_face_count": len(snap["faces"]),
-            "restored_uv_layers": len(snap.get("uv_layers") or []),
-            "restored_vertex_groups": len(snap.get("vertex_groups") or []),
-            "restored_materials": len(snap.get("materials") or []),
+            "full_datablock_restored": bool(blend_path is not None),
+            "restored_vertex_count": len(obj.data.vertices),
+            "restored_face_count": len(obj.data.polygons),
+            "restored_uv_layers": len(obj.data.uv_layers),
+            "restored_vertex_groups": len(obj.vertex_groups),
+            "restored_materials": len(obj.data.materials),
         },
         reason=(
-            f"restored '{snap_obj_name}' to {target_ckpt['id']} (seq {target_ckpt['sequence']}, "
-            f"0.01mm-quantized geometry_sha256 match + UVs/groups/materials restored)"
+            f"restored '{snap_obj_name or obj_name}' to {target_ckpt['id']} (seq {target_ckpt['sequence']})"
         ),
     )
 
@@ -1059,12 +1680,14 @@ def apply_wall_guarded_sculpt_stroke(
     else:
         raise ValueError("Either center_world or stroke_points_world must be provided")
 
-    before = audit_bmesh_object(obj, min_wall_threshold_mm=program.min_wall_floor_mm)
+    eff_floor = max(HARD_MIN_WALL_FLOOR_MM, float(program.min_wall_floor_mm))
+    before = audit_bmesh_object(obj, min_wall_threshold_mm=eff_floor)
     snap = _snapshot_mesh(obj)
+    backup = _clone_mesh_backup(obj)
 
     radius_m = max(0.0005, program.radius_mm / 1000.0)
     depth_m = max(0.0001, depth_mm / 1000.0) * program.strength
-    floor_m = max(0.0002, program.min_wall_floor_mm / 1000.0)
+    floor_m = max(0.0002, (eff_floor + 0.025) / 1000.0)
     inv_mat = obj.matrix_world.inverted()
     local_base_path = [inv_mat @ p for p in raw_pts]
     mirrored_paths = _mirror_stroke_paths(local_base_path, program.symmetry)
@@ -1301,40 +1924,66 @@ def apply_wall_guarded_sculpt_stroke(
         for idx, delta in accum_delta.items():
             bm.verts[idx].co = orig_co_all[idx] + delta
 
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    # Collect exact per-vertex displacement statistics before post-stroke backoff
+    # Collect exact per-vertex displacement statistics before applying IN PLACE (preserves ALL attributes!)
     orig_co: dict[int, Vector] = {}
     target_delta: dict[int, Vector] = {}
+    new_coords: dict[int, Vector] = {}
     for v in bm.verts:
         dvec = v.co - orig_co_all[v.index]
         if dvec.length > 1e-9:
             orig_co[v.index] = orig_co_all[v.index]
             target_delta[v.index] = dvec
-
-    bm.to_mesh(obj.data)
-    obj.data.update()
+            new_coords[v.index] = v.co.copy()
     bm.free()
 
-    eff_floor = max(HARD_MIN_WALL_FLOOR_MM, float(program.min_wall_floor_mm))
+    if not orig_co:
+        _discard_mesh_backup(backup)
+        return SurgeryResult(
+            ok=False,
+            brush_kind=program.brush_kind,
+            accepted=False,
+            rolled_back=True,
+            checkpoint_id=None,
+            proposal_state="no_op",
+            before_audit=before,
+            after_audit=before,
+            metrics={
+                "brush_kind": kind,
+                "stroke_point_count": len(raw_pts),
+                "mirrored_path_count": len(mirrored_paths),
+                "symmetry": list(program.symmetry),
+                "affected_verts": 0,
+                "mean_vertex_delta_mm": 0.0,
+                "max_vertex_delta_mm": 0.0,
+                "volume_delta_cm3": 0.0,
+                "clamped_verts": clamped,
+                "blocked_verts": blocked,
+                "min_wall_floor_mm": eff_floor,
+                "min_remaining_wall_mm": before.get("min_wall_mm"),
+            },
+            reason=(
+                f"no vertices moved within radius {program.radius_mm:.1f}mm at target "
+                f"(aim the 3D cursor or draw a D-sketch stroke on the mesh surface; no ledger checkpoint written)"
+            ),
+        )
+
+    _apply_vertex_coords_in_place(obj, new_coords)
     after, backoff_clamped = _backoff_mesh_for_wall_floor(obj, orig_co, target_delta, eff_floor)
     clamped = max(clamped, backoff_clamped)
 
     # Measure final exact vertex deltas on the committed mesh
-    bm_m = bmesh.new()
-    bm_m.from_mesh(obj.data)
-    bm_m.verts.ensure_lookup_table()
     final_deltas_mm: list[float] = []
     pos_x_moved = 0
     neg_x_moved = 0
-    for v in bm_m.verts:
-        d_mm = (v.co - orig_co_all[v.index]).length * 1000.0
+    for idx, oco in orig_co.items():
+        vco = obj.data.vertices[idx].co
+        d_mm = (vco - oco).length * 1000.0
         if d_mm > 1e-5:
             final_deltas_mm.append(d_mm)
-            if v.co.x > 1e-5:
+            if vco.x > 1e-5:
                 pos_x_moved += 1
-            elif v.co.x < -1e-5:
+            elif vco.x < -1e-5:
                 neg_x_moved += 1
-    bm_m.free()
 
     affected = len(final_deltas_mm)
     mean_delta_mm = round(sum(final_deltas_mm) / affected, 4) if affected else 0.0
@@ -1352,7 +2001,7 @@ def apply_wall_guarded_sculpt_stroke(
         "volume_delta_cm3": vol_delta_cm3,
         "clamped_verts": clamped,
         "blocked_verts": blocked,
-        "min_wall_floor_mm": program.min_wall_floor_mm,
+        "min_wall_floor_mm": eff_floor,
         "min_remaining_wall_mm": after.get("min_wall_mm"),
     }
     if program.symmetry:
@@ -1370,7 +2019,18 @@ def apply_wall_guarded_sculpt_stroke(
 
     # Fail-closed zero-vertex no-op guard: NEVER write a false Verified Ledger checkpoint when 0 vertices moved!
     if affected == 0:
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
+        pre_mw = before.get("min_wall_mm")
+        if pre_mw is None or float(pre_mw) < eff_floor:
+            no_op_reason = (
+                f"blocked by wall guard: mesh min_wall_mm={pre_mw} < floor {eff_floor:.2f}mm "
+                f"(no changes made; no ledger checkpoint written)"
+            )
+        else:
+            no_op_reason = (
+                f"no vertices moved within radius {program.radius_mm:.1f}mm at target "
+                f"(aim the 3D cursor or draw a D-sketch stroke on the mesh surface; no ledger checkpoint written)"
+            )
         return SurgeryResult(
             ok=False,
             brush_kind=program.brush_kind,
@@ -1381,24 +2041,22 @@ def apply_wall_guarded_sculpt_stroke(
             before_audit=before,
             after_audit=before,
             metrics=metrics,
-            reason=(
-                f"no vertices moved within radius {program.radius_mm:.1f}mm at target "
-                f"(aim the 3D cursor or draw a D-sketch stroke on the mesh surface; no ledger checkpoint written)"
-            ),
+            reason=no_op_reason,
         )
 
     ok, ckpt_id, reason = _commit_surgery_ledger(
         ledger,
-        label=f"omni-brush {program.brush_kind} (wall>={max(HARD_MIN_WALL_FLOOR_MM, program.min_wall_floor_mm)}mm)",
+        label=f"omni-brush {program.brush_kind} (wall>={eff_floor}mm)",
         before_audit=before,
         after_audit=after,
-        min_wall_floor_mm=max(HARD_MIN_WALL_FLOOR_MM, program.min_wall_floor_mm),
+        min_wall_floor_mm=eff_floor,
         obj=obj,
         pre_snapshot=snap,
+        pre_backup=backup,
         metrics=metrics,
     )
     if not ok:
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind=program.brush_kind,
@@ -1411,6 +2069,7 @@ def apply_wall_guarded_sculpt_stroke(
             metrics=metrics,
             reason=reason,
         )
+    _discard_mesh_backup(backup)
     obj["atlas_proposal_state"] = "proposing"
     return SurgeryResult(
         ok=True,
@@ -1443,8 +2102,14 @@ def brush_hollow_and_drain(
     import bpy
     from mathutils import Matrix, Vector
 
-    before = audit_bmesh_object(obj, min_wall_threshold_mm=max(0.8, wall_mm * 0.6))
+    eff_floor = max(HARD_MIN_WALL_FLOOR_MM, float(wall_mm) * 0.75)
+    before = audit_bmesh_object(obj, min_wall_threshold_mm=eff_floor)
+    sk_rej = _reject_if_shape_keys(obj, "hollow_drain", before)
+    if sk_rej is not None:
+        return sk_rej
+
     snap = _snapshot_mesh(obj)
+    backup = _clone_mesh_backup(obj)
     wall_m = max(0.0008, wall_mm / 1000.0)
     drain_r = max(0.00075, (drain_hole_diameter_mm * 0.5) / 1000.0)
 
@@ -1454,64 +2119,87 @@ def brush_hollow_and_drain(
     center = (min_v + max_v) * 0.5
     ext = max_v - min_v
 
-    # Build inner cavity shell offset inward by wall_m from the solid body
-    inner_mesh = obj.data.copy()
-    inner_obj = bpy.data.objects.new(f"{obj.name}_InnerCavityTmp", inner_mesh)
-    bpy.context.scene.collection.objects.link(inner_obj)
-    inner_obj.matrix_world = obj.matrix_world.copy()
+    temp_objs: list[tuple[Any, Any]] = []
+    try:
+        inner_mesh = obj.data.copy()
+        inner_obj = bpy.data.objects.new(f"{obj.name}_InnerCavityTmp", inner_mesh)
+        bpy.context.scene.collection.objects.link(inner_obj)
+        temp_objs.append((inner_obj, inner_mesh))
+        inner_obj.matrix_world = obj.matrix_world.copy()
 
-    bm_in = bmesh.new()
-    bm_in.from_mesh(inner_obj.data)
-    bm_in.normal_update()
-    # Shrink uniformly toward bounding center by wall_m along each axis (robust on both prisms and curved shells;
-    # 1.06x factor compensates slight diagonal chamfering around the flared drain hole so audited min_wall stays ~wall_mm).
-    eff_wall_m = wall_m * 1.06
-    sx = max(0.15, (ext.x - 2.0 * eff_wall_m) / max(ext.x, 1e-6))
-    sy = max(0.15, (ext.y - 2.0 * eff_wall_m) / max(ext.y, 1e-6))
-    sz = max(0.15, (ext.z - 2.0 * eff_wall_m) / max(ext.z, 1e-6))
-    inv_m = obj.matrix_world.inverted()
-    c_loc = inv_m @ center
-    for v in bm_in.verts:
-        d = v.co - c_loc
-        v.co = c_loc + Vector((d.x * sx, d.y * sy, d.z * sz))
-    bmesh.ops.recalc_face_normals(bm_in, faces=bm_in.faces[:])
-    bm_in.to_mesh(inner_obj.data)
-    inner_obj.data.update()
-    bm_in.free()
+        bm_in = bmesh.new()
+        bm_in.from_mesh(inner_obj.data)
+        bm_in.normal_update()
+        eff_wall_m = wall_m * 1.06
+        sx = max(0.15, (ext.x - 2.0 * eff_wall_m) / max(ext.x, 1e-6))
+        sy = max(0.15, (ext.y - 2.0 * eff_wall_m) / max(ext.y, 1e-6))
+        sz = max(0.15, (ext.z - 2.0 * eff_wall_m) / max(ext.z, 1e-6))
+        inv_m = obj.matrix_world.inverted()
+        c_loc = inv_m @ center
+        for v in bm_in.verts:
+            d = v.co - c_loc
+            v.co = c_loc + Vector((d.x * sx, d.y * sy, d.z * sz))
+        bmesh.ops.recalc_face_normals(bm_in, faces=bm_in.faces[:])
+        bm_in.to_mesh(inner_obj.data)
+        inner_obj.data.update()
+        bm_in.free()
 
-    # Exact Manifold boolean DIFFERENCE to hollow the body
-    _apply_manifold_boolean(obj, inner_obj, "DIFFERENCE")
-    bpy.data.objects.remove(inner_obj, do_unlink=True)
-    bpy.data.meshes.remove(inner_mesh, do_unlink=True)
+        _apply_manifold_boolean(obj, inner_obj, "DIFFERENCE")
+        bpy.data.objects.remove(inner_obj, do_unlink=True)
+        bpy.data.meshes.remove(inner_mesh, do_unlink=True)
+        temp_objs.clear()
 
-    # Carve chamfered drain hole(s) connecting interior cavity to exterior
-    holes = drain_locations_world or [(center.x, center.y, min_v.z)]
-    for idx, loc in enumerate(holes):
-        bm_d = bmesh.new()
-        hole_depth = max(wall_m * 3.5, ext.z * 0.35)
-        bmesh.ops.create_cone(
-            bm_d,
-            cap_ends=True,
-            cap_tris=False,
-            segments=32,
-            radius1=drain_r * 1.18,  # chamfered outer flare
-            radius2=drain_r,
-            depth=hole_depth,
-            matrix=Matrix.Translation((loc[0], loc[1], loc[2] + hole_depth * 0.30)),
+        holes = drain_locations_world or [(center.x, center.y, min_v.z)]
+        for idx, loc in enumerate(holes):
+            bm_d = bmesh.new()
+            hole_depth = max(wall_m * 3.5, ext.z * 0.35)
+            bmesh.ops.create_cone(
+                bm_d,
+                cap_ends=True,
+                cap_tris=False,
+                segments=32,
+                radius1=drain_r * 1.18,
+                radius2=drain_r,
+                depth=hole_depth,
+                matrix=Matrix.Translation((loc[0], loc[1], loc[2] + hole_depth * 0.30)),
+            )
+            bmesh.ops.recalc_face_normals(bm_d, faces=bm_d.faces[:])
+            dm = bpy.data.meshes.new(f"AtlasDrainTmp_{idx}")
+            bm_d.to_mesh(dm)
+            bm_d.free()
+            d_obj = bpy.data.objects.new(f"AtlasDrainTmp_{idx}", dm)
+            bpy.context.scene.collection.objects.link(d_obj)
+            temp_objs.append((d_obj, dm))
+            _apply_manifold_boolean(obj, d_obj, "DIFFERENCE")
+            bpy.data.objects.remove(d_obj, do_unlink=True)
+            bpy.data.meshes.remove(dm, do_unlink=True)
+            temp_objs.clear()
+    except Exception as exc:
+        for to, tm in temp_objs:
+            try:
+                bpy.data.objects.remove(to, do_unlink=True)
+            except Exception:
+                pass
+            try:
+                if tm is not None and tm.users == 0:
+                    bpy.data.meshes.remove(tm, do_unlink=True)
+            except Exception:
+                pass
+        _restore_mesh_backup(obj, backup)
+        return SurgeryResult(
+            ok=False,
+            brush_kind="hollow_drain",
+            accepted=False,
+            rolled_back=True,
+            checkpoint_id=None,
+            proposal_state="rolled_back",
+            before_audit=before,
+            after_audit=before,
+            reason=f"hollow failed cleanly (mesh restored): {exc}",
         )
-        bmesh.ops.recalc_face_normals(bm_d, faces=bm_d.faces[:])
-        dm = bpy.data.meshes.new(f"AtlasDrainTmp_{idx}")
-        bm_d.to_mesh(dm)
-        bm_d.free()
-        d_obj = bpy.data.objects.new(f"AtlasDrainTmp_{idx}", dm)
-        bpy.context.scene.collection.objects.link(d_obj)
-        _apply_manifold_boolean(obj, d_obj, "DIFFERENCE")
-        bpy.data.objects.remove(d_obj, do_unlink=True)
-        bpy.data.meshes.remove(dm, do_unlink=True)
 
-    after = audit_bmesh_object(obj, min_wall_threshold_mm=max(0.6, wall_mm * 0.6))
-    diag = compute_mesh_diagnostics(obj, min_wall_floor_mm=max(0.6, wall_mm * 0.6))
-    # Verify volume decreased (genuinely hollowed) AND 0 trapped interior cavities remain!
+    after = audit_bmesh_object(obj, min_wall_threshold_mm=eff_floor)
+    diag = compute_mesh_diagnostics(obj, min_wall_floor_mm=eff_floor)
     vol_before = float(before.get("volume_cm3", 0.0))
     vol_after = float(after.get("volume_cm3", 0.0))
     trapped = int(diag["trapped_pockets"]["count"])
@@ -1534,14 +2222,15 @@ def brush_hollow_and_drain(
         label=f"hollow {wall_mm:.1f}mm + {len(holes)} drain ({drain_hole_diameter_mm:.1f}mm)",
         before_audit=before,
         after_audit=after,
-        min_wall_floor_mm=max(HARD_MIN_WALL_FLOOR_MM, wall_mm * 0.75),
+        min_wall_floor_mm=eff_floor,
         obj=obj,
         pre_snapshot=snap,
+        pre_backup=backup,
         extra_failures=extra_fail,
         metrics=metrics,
     )
     if not ok:
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind="hollow_drain",
@@ -1554,6 +2243,7 @@ def brush_hollow_and_drain(
             metrics=metrics,
             reason=reason,
         )
+    _discard_mesh_backup(backup)
     obj["atlas_proposal_state"] = "proposing"
     return SurgeryResult(
         ok=True,
@@ -1583,7 +2273,14 @@ def brush_keyed_cut_and_peg(
     import bpy
     from mathutils import Matrix, Vector
 
-    before = audit_bmesh_object(obj)
+    before = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
+    sk_rej = _reject_if_shape_keys(obj, "keyed_cut_peg", before)
+    if sk_rej is not None:
+        return sk_rej
+
+    snap = _snapshot_mesh(obj)
+    backup = _clone_mesh_backup(obj)
+
     coords = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
     min_v = Vector((min(c.x for c in coords), min(c.y for c in coords), min(c.z for c in coords)))
     max_v = Vector((max(c.x for c in coords), max(c.y for c in coords), max(c.z for c in coords)))
@@ -1594,101 +2291,144 @@ def brush_keyed_cut_and_peg(
     cut_z = (cut_plane_z_mm / 1000.0) if cut_plane_z_mm is not None else center.z
     cut_z = max(min_v.z + ext.z * 0.2, min(max_v.z - ext.z * 0.2, cut_z))
 
-    # Duplicate source into Lower and Upper halves (keeping original untouched until verified)
-    lower_mesh = obj.data.copy()
-    lower_obj = bpy.data.objects.new(f"{obj.name}_Lower", lower_mesh)
-    lower_obj.matrix_world = obj.matrix_world.copy()
-    bpy.context.scene.collection.objects.link(lower_obj)
+    lower_obj = None
+    upper_obj = None
+    temp_objs: list[Any] = []
 
-    upper_mesh = obj.data.copy()
-    upper_obj = bpy.data.objects.new(f"{obj.name}_Upper", upper_mesh)
-    upper_obj.matrix_world = obj.matrix_world.copy()
-    bpy.context.scene.collection.objects.link(upper_obj)
+    def _cleanup_obj(o: Any) -> None:
+        if o is None:
+            return
+        try:
+            m = o.data if o.type == "MESH" else None
+            bpy.data.objects.remove(o, do_unlink=True)
+            if m is not None and m.users == 0:
+                bpy.data.meshes.remove(m, do_unlink=True)
+        except Exception:
+            pass
 
-    def _make_halfspace_box(name: str, z_low: float, z_high: float) -> Any:
-        bm_b = bmesh.new()
-        bmesh.ops.create_cube(
-            bm_b,
-            size=1.0,
-            matrix=Matrix.Translation((center.x, center.y, 0.5 * (z_low + z_high)))
-            @ Matrix.Diagonal((span, span, max(0.001, z_high - z_low), 1.0)),
+    def _restore_active_source() -> None:
+        try:
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+        except Exception:
+            pass
+
+    try:
+        lower_mesh = obj.data.copy()
+        lower_obj = bpy.data.objects.new(f"{obj.name}_Lower", lower_mesh)
+        lower_obj.matrix_world = obj.matrix_world.copy()
+        bpy.context.scene.collection.objects.link(lower_obj)
+
+        upper_mesh = obj.data.copy()
+        upper_obj = bpy.data.objects.new(f"{obj.name}_Upper", upper_mesh)
+        upper_obj.matrix_world = obj.matrix_world.copy()
+        bpy.context.scene.collection.objects.link(upper_obj)
+
+        def _make_halfspace_box(name: str, z_low: float, z_high: float) -> Any:
+            bm_b = bmesh.new()
+            bmesh.ops.create_cube(
+                bm_b,
+                size=1.0,
+                matrix=Matrix.Translation((center.x, center.y, 0.5 * (z_low + z_high)))
+                @ Matrix.Diagonal((span, span, max(0.001, z_high - z_low), 1.0)),
+            )
+            m = bpy.data.meshes.new(name)
+            bm_b.to_mesh(m)
+            bm_b.free()
+            o = bpy.data.objects.new(name, m)
+            bpy.context.scene.collection.objects.link(o)
+            temp_objs.append(o)
+            return o
+
+        top_cut_box = _make_halfspace_box("AtlasCutTopBox", cut_z, max_v.z + span)
+        bot_cut_box = _make_halfspace_box("AtlasCutBotBox", min_v.z - span, cut_z)
+        _apply_manifold_boolean(lower_obj, top_cut_box, "DIFFERENCE")
+        _apply_manifold_boolean(upper_obj, bot_cut_box, "DIFFERENCE")
+        for tmp in list(temp_objs):
+            _cleanup_obj(tmp)
+        temp_objs.clear()
+
+        peg_r = min((peg_diameter_mm * 0.5) / 1000.0, min(ext.x, ext.y) * 0.25)
+        peg_h = min(peg_height_mm / 1000.0, ext.z * 0.22)
+        clr_m = max(0.00010, clearance_mm / 1000.0)
+        embed_m = min(peg_h * 0.4, (cut_z - min_v.z) * 0.35)
+
+        bm_peg = bmesh.new()
+        bmesh.ops.create_cone(
+            bm_peg,
+            cap_ends=True,
+            cap_tris=False,
+            segments=32,
+            radius1=peg_r,
+            radius2=peg_r * 0.90,
+            depth=peg_h + embed_m,
+            matrix=Matrix.Translation((center.x, center.y, cut_z + 0.5 * (peg_h - embed_m))),
         )
-        m = bpy.data.meshes.new(name)
-        bm_b.to_mesh(m)
-        bm_b.free()
-        o = bpy.data.objects.new(name, m)
-        bpy.context.scene.collection.objects.link(o)
-        return o
+        bmesh.ops.recalc_face_normals(bm_peg, faces=bm_peg.faces[:])
+        m_peg = bpy.data.meshes.new("AtlasKeyPegTmp")
+        bm_peg.to_mesh(m_peg)
+        bm_peg.free()
+        o_peg = bpy.data.objects.new("AtlasKeyPegTmp", m_peg)
+        bpy.context.scene.collection.objects.link(o_peg)
+        temp_objs.append(o_peg)
+        _apply_manifold_boolean(lower_obj, o_peg, "UNION")
+        _cleanup_obj(o_peg)
+        temp_objs.clear()
 
-    # Split with exact Manifold booleans
-    top_cut_box = _make_halfspace_box("AtlasCutTopBox", cut_z, max_v.z + span)
-    bot_cut_box = _make_halfspace_box("AtlasCutBotBox", min_v.z - span, cut_z)
-    _apply_manifold_boolean(lower_obj, top_cut_box, "DIFFERENCE")
-    _apply_manifold_boolean(upper_obj, bot_cut_box, "DIFFERENCE")
-    for tmp in (top_cut_box, bot_cut_box):
-        tm = tmp.data
-        bpy.data.objects.remove(tmp, do_unlink=True)
-        bpy.data.meshes.remove(tm, do_unlink=True)
-
-    # Size peg & clearance-matched socket cleanly inside cross-section
-    peg_r = min((peg_diameter_mm * 0.5) / 1000.0, min(ext.x, ext.y) * 0.25)
-    peg_h = min(peg_height_mm / 1000.0, ext.z * 0.22)
-    clr_m = max(0.00010, clearance_mm / 1000.0)
-    embed_m = min(peg_h * 0.4, (cut_z - min_v.z) * 0.35)
-
-    # Male chamfered alignment peg unioned onto Lower half
-    bm_peg = bmesh.new()
-    bmesh.ops.create_cone(
-        bm_peg,
-        cap_ends=True,
-        cap_tris=False,
-        segments=32,
-        radius1=peg_r,
-        radius2=peg_r * 0.90,  # subtle 10% lead-in taper for easy resin assembly
-        depth=peg_h + embed_m,
-        matrix=Matrix.Translation((center.x, center.y, cut_z + 0.5 * (peg_h - embed_m))),
-    )
-    bmesh.ops.recalc_face_normals(bm_peg, faces=bm_peg.faces[:])
-    m_peg = bpy.data.meshes.new("AtlasKeyPegTmp")
-    bm_peg.to_mesh(m_peg)
-    bm_peg.free()
-    o_peg = bpy.data.objects.new("AtlasKeyPegTmp", m_peg)
-    bpy.context.scene.collection.objects.link(o_peg)
-    _apply_manifold_boolean(lower_obj, o_peg, "UNION")
-    bpy.data.objects.remove(o_peg, do_unlink=True)
-    bpy.data.meshes.remove(m_peg, do_unlink=True)
-
-    # Female tolerance-matched socket (+clearance_mm radial & axial) subtracted from Upper half
-    bm_sock = bmesh.new()
-    sock_r = peg_r + clr_m
-    sock_depth = peg_h + clr_m + embed_m
-    bmesh.ops.create_cone(
-        bm_sock,
-        cap_ends=True,
-        cap_tris=False,
-        segments=32,
-        radius1=sock_r,
-        radius2=sock_r * 0.92,
-        depth=sock_depth,
-        matrix=Matrix.Translation((center.x, center.y, cut_z + 0.5 * (peg_h + clr_m - embed_m))),
-    )
-    bmesh.ops.recalc_face_normals(bm_sock, faces=bm_sock.faces[:])
-    m_sock = bpy.data.meshes.new("AtlasKeySocketTmp")
-    bm_sock.to_mesh(m_sock)
-    bm_sock.free()
-    o_sock = bpy.data.objects.new("AtlasKeySocketTmp", m_sock)
-    bpy.context.scene.collection.objects.link(o_sock)
-    _apply_manifold_boolean(upper_obj, o_sock, "DIFFERENCE")
-    bpy.data.objects.remove(o_sock, do_unlink=True)
-    bpy.data.meshes.remove(m_sock, do_unlink=True)
+        bm_sock = bmesh.new()
+        sock_r = peg_r + clr_m
+        sock_depth = peg_h + clr_m + embed_m
+        bmesh.ops.create_cone(
+            bm_sock,
+            cap_ends=True,
+            cap_tris=False,
+            segments=32,
+            radius1=sock_r,
+            radius2=sock_r * 0.92,
+            depth=sock_depth,
+            matrix=Matrix.Translation((center.x, center.y, cut_z + 0.5 * (peg_h + clr_m - embed_m))),
+        )
+        bmesh.ops.recalc_face_normals(bm_sock, faces=bm_sock.faces[:])
+        m_sock = bpy.data.meshes.new("AtlasKeySocketTmp")
+        bm_sock.to_mesh(m_sock)
+        bm_sock.free()
+        o_sock = bpy.data.objects.new("AtlasKeySocketTmp", m_sock)
+        bpy.context.scene.collection.objects.link(o_sock)
+        temp_objs.append(o_sock)
+        _apply_manifold_boolean(upper_obj, o_sock, "DIFFERENCE")
+        _cleanup_obj(o_sock)
+        temp_objs.clear()
+    except Exception as exc:
+        for tmp in list(temp_objs):
+            _cleanup_obj(tmp)
+        _cleanup_obj(lower_obj)
+        _cleanup_obj(upper_obj)
+        _restore_mesh_backup(obj, backup)
+        _restore_active_source()
+        return SurgeryResult(
+            ok=False,
+            brush_kind="keyed_cut_peg",
+            accepted=False,
+            rolled_back=True,
+            checkpoint_id=None,
+            proposal_state="rolled_back",
+            before_audit=before,
+            after_audit=before,
+            reason=f"keyed cut failed cleanly (source untouched): {exc}",
+        )
+    finally:
+        _restore_active_source()
 
     audit_lower = audit_bmesh_object(lower_obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
     audit_upper = audit_bmesh_object(upper_obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
     both_ok = (
         bool(audit_lower["manifold"])
         and bool(audit_lower["watertight"])
+        and int(audit_lower.get("floating_island_count", 0)) == 0
         and bool(audit_upper["manifold"])
         and bool(audit_upper["watertight"])
+        and int(audit_upper.get("floating_island_count", 0)) == 0
     )
     mw_vals = [float(a["min_wall_mm"]) for a in (audit_lower, audit_upper) if a.get("min_wall_mm") is not None]
     combined_mw = round(min(mw_vals), 4) if len(mw_vals) == 2 else None
@@ -1705,8 +2445,9 @@ def brush_keyed_cut_and_peg(
     combined_after = {
         "manifold": both_ok,
         "watertight": both_ok,
+        "floating_island_count": int(audit_lower.get("floating_island_count", 0)) + int(audit_upper.get("floating_island_count", 0)),
         "triangle_count": int(audit_lower["triangle_count"]) + int(audit_upper["triangle_count"]),
-        "geometry_sha256": audit_lower["geometry_sha256"],
+        "geometry_sha256": before["geometry_sha256"],
         "min_wall_mm": combined_mw,
         "score": round(0.5 * (audit_lower["score"] + audit_upper["score"]), 4),
     }
@@ -1716,13 +2457,17 @@ def brush_keyed_cut_and_peg(
         before_audit=before,
         after_audit=combined_after,
         min_wall_floor_mm=HARD_MIN_WALL_FLOOR_MM,
+        obj=obj,
+        pre_snapshot=snap,
+        pre_backup=backup,
         metrics=metrics,
+        extra_report={"created_objects": [lower_obj.name, upper_obj.name], "source_object_name": obj.name},
     )
     if not ok:
-        for created in (lower_obj, upper_obj):
-            cm = created.data
-            bpy.data.objects.remove(created, do_unlink=True)
-            bpy.data.meshes.remove(cm, do_unlink=True)
+        _cleanup_obj(lower_obj)
+        _cleanup_obj(upper_obj)
+        _restore_mesh_backup(obj, backup)
+        _restore_active_source()
         return SurgeryResult(
             ok=False,
             brush_kind="keyed_cut_peg",
@@ -1735,6 +2480,9 @@ def brush_keyed_cut_and_peg(
             metrics=metrics,
             reason=reason,
         )
+    _discard_mesh_backup(backup)
+    _restore_active_source()
+    obj["atlas_proposal_state"] = "proposing"
     lower_obj["atlas_proposal_state"] = "proposing"
     upper_obj["atlas_proposal_state"] = "proposing"
     return SurgeryResult(
@@ -1761,13 +2509,14 @@ def brush_support_scar_heal(
     min_wall_floor_mm: float = HARD_MIN_WALL_FLOOR_MM,
     ledger: AtlasVerifiedLedger | None = None,
 ) -> SurgeryResult:
-    """Brush 3: Curvature-matched Taubin harmonic surface heal over support scars/pits."""
+    """Brush 3: Curvature-matched Taubin harmonic surface heal over support scars/pits (in-place, wall-guarded)."""
     import bmesh
     from mathutils import Vector
 
     eff_floor = max(HARD_MIN_WALL_FLOOR_MM, float(min_wall_floor_mm))
     before = audit_bmesh_object(obj, min_wall_threshold_mm=eff_floor)
     snap = _snapshot_mesh(obj)
+    backup = _clone_mesh_backup(obj)
 
     radius_m = max(0.0005, radius_mm / 1000.0)
     c_local = obj.matrix_world.inverted() @ Vector(scar_center_world)
@@ -1785,6 +2534,7 @@ def brush_support_scar_heal(
     ]
     if not roi:
         bm.free()
+        _discard_mesh_backup(backup)
         return SurgeryResult(
             ok=False,
             brush_kind="scar_heal",
@@ -1794,9 +2544,11 @@ def brush_support_scar_heal(
             proposal_state="no_op",
             before_audit=before,
             after_audit=before,
-            metrics={"healed_vertices": 0},
+            metrics={"healed_vertices": 0, "max_vertex_delta_mm": 0.0},
             reason=f"scar heal affected 0 vertices within radius {radius_mm:.1f}mm at target (no ledger checkpoint written)",
         )
+
+    orig_co_roi: dict[int, Vector] = {v.index: v.co.copy() for v in roi}
 
     def _laplacian_roughness(verts: list[Any]) -> float:
         if not verts:
@@ -1810,7 +2562,6 @@ def brush_support_scar_heal(
         return (sum(vals) / len(vals)) * 1000.0 if vals else 0.0
 
     rough_before_mm = _laplacian_roughness(roi)
-    # Volume-preserving Taubin (lambda/mu) harmonic smoothing localized with smooth radial falloff
     lam, mu = 0.52, -0.34
     for _ in range(max(1, iterations)):
         for factor in (lam, mu):
@@ -1831,30 +2582,92 @@ def brush_support_scar_heal(
                     v.co += deltas[v.index]
 
     rough_after_mm = _laplacian_roughness(roi)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.to_mesh(obj.data)
-    obj.data.update()
+    orig_co: dict[int, Vector] = {}
+    target_delta: dict[int, Vector] = {}
+    new_coords: dict[int, Vector] = {}
+    max_move_mm = 0.0
+    for v in roi:
+        dv = v.co - orig_co_roi[v.index]
+        d_mm = dv.length * 1000.0
+        if d_mm > max_move_mm:
+            max_move_mm = d_mm
+        if dv.length > 1e-9:
+            orig_co[v.index] = orig_co_roi[v.index]
+            target_delta[v.index] = dv
+            new_coords[v.index] = v.co.copy()
     bm.free()
 
-    after = audit_bmesh_object(obj, min_wall_threshold_mm=min_wall_floor_mm)
+    # No-op guard: a flat/smooth surface moves < 5 microns -> leave mesh 100% untouched & refuse verified receipt!
+    if max_move_mm < 0.005 or not orig_co:
+        _discard_mesh_backup(backup)
+        return SurgeryResult(
+            ok=False,
+            brush_kind="scar_heal",
+            accepted=False,
+            rolled_back=True,
+            checkpoint_id=None,
+            proposal_state="no_op",
+            before_audit=before,
+            after_audit=before,
+            metrics={
+                "healed_vertices": 0,
+                "max_vertex_delta_mm": round(max_move_mm, 6),
+                "roughness_before_mm": round(rough_before_mm, 5),
+                "roughness_after_mm": round(rough_after_mm, 5),
+            },
+            reason=(
+                f"scar heal produced no appreciable surface change (max_delta={max_move_mm:.5f}mm < 0.005mm; "
+                f"surface already smooth; no ledger checkpoint written)"
+            ),
+        )
+
+    _apply_vertex_coords_in_place(obj, new_coords)
+    after, _clamped = _backoff_mesh_for_wall_floor(obj, orig_co, target_delta, eff_floor)
+
+    final_max_mm = 0.0
+    final_moved = 0
+    for idx, oco in orig_co.items():
+        d_mm = (obj.data.vertices[idx].co - oco).length * 1000.0
+        if d_mm > 1e-5:
+            final_moved += 1
+            if d_mm > final_max_mm:
+                final_max_mm = d_mm
+
     metrics = {
-        "healed_vertices": len(roi),
+        "healed_vertices": final_moved,
+        "max_vertex_delta_mm": round(final_max_mm, 5),
         "roughness_before_mm": round(rough_before_mm, 5),
         "roughness_after_mm": round(rough_after_mm, 5),
         "roughness_reduction_pct": round(100.0 * (rough_before_mm - rough_after_mm) / max(rough_before_mm, 1e-9), 2),
     }
+    if final_max_mm < 0.005:
+        _restore_mesh_backup(obj, backup)
+        return SurgeryResult(
+            ok=False,
+            brush_kind="scar_heal",
+            accepted=False,
+            rolled_back=True,
+            checkpoint_id=None,
+            proposal_state="no_op",
+            before_audit=before,
+            after_audit=before,
+            metrics=metrics,
+            reason="scar heal backed off to zero appreciable change at wall floor (no ledger checkpoint written)",
+        )
+
     ok, ckpt_id, reason = _commit_surgery_ledger(
         ledger,
-        label=f"heal support scars ({len(roi)} verts)",
+        label=f"heal support scars ({final_moved} verts)",
         before_audit=before,
         after_audit=after,
         min_wall_floor_mm=eff_floor,
         obj=obj,
         pre_snapshot=snap,
+        pre_backup=backup,
         metrics=metrics,
     )
     if not ok:
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind="scar_heal",
@@ -1867,6 +2680,7 @@ def brush_support_scar_heal(
             metrics=metrics,
             reason=reason,
         )
+    _discard_mesh_backup(backup)
     obj["atlas_proposal_state"] = "proposing"
     return SurgeryResult(
         ok=True,
@@ -1894,8 +2708,9 @@ def brush_inspector_auto_repair(
     eff_floor = max(HARD_MIN_WALL_FLOOR_MM, float(min_wall_floor_mm))
     before = audit_bmesh_object(obj, min_wall_threshold_mm=eff_floor)
     snap = _snapshot_mesh(obj)
+    backup = _clone_mesh_backup(obj)
 
-    # Step 1: prune detached floating islands (keep largest solid component)
+    # Step 1: prune detached floating islands ONLY if >1 component exists (never touch obj.data needlessly!)
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bm.faces.ensure_lookup_table()
@@ -1921,39 +2736,37 @@ def brush_inspector_auto_repair(
         comps.sort(key=len, reverse=True)
         bmesh.ops.delete(bm, geom=[f for c in comps[1:] for f in c], context="FACES")
         removed_islands = len(comps) - 1
-    bm.to_mesh(obj.data)
-    obj.data.update()
+        bm.to_mesh(obj.data)
+        obj.data.update()
     bm.free()
 
-    # Step 2: weld doubles, delete loose verts, fill holes, recalc outward normals
+    # Step 2: weld doubles, delete loose verts/edges, fill holes, recalc outward normals (leaves mesh untouched if clean)
     rep_stats = repair_bmesh_object(obj, merge_distance=1e-5)
     after = audit_bmesh_object(obj, min_wall_threshold_mm=eff_floor)
     metrics = {"removed_islands": removed_islands, **rep_stats}
     no_changes = (
         removed_islands == 0
+        and not bool(rep_stats.get("changed", False))
         and int(rep_stats.get("merged_verts", 0)) == 0
-        and int(rep_stats.get("deleted_loose_verts", 0)) == 0
+        and int(rep_stats.get("removed_loose_verts", 0)) == 0
+        and int(rep_stats.get("removed_loose_edges", 0)) == 0
         and int(rep_stats.get("filled_boundary_edges", 0)) == 0
+        and int(rep_stats.get("normals_flipped", 0)) == 0
         and after.get("geometry_sha256") == before.get("geometry_sha256")
     )
-    if (
-        no_changes
-        and after.get("manifold")
-        and after.get("watertight")
-        and after.get("min_wall_mm") is not None
-        and float(after["min_wall_mm"]) >= eff_floor - 1e-3
-    ):
+    if no_changes:
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
-            ok=True,
+            ok=False,
             brush_kind="inspector_repair",
-            accepted=True,
+            accepted=False,
             rolled_back=False,
             checkpoint_id=None,
             proposal_state="no_op",
             before_audit=before,
-            after_audit=after,
+            after_audit=before,
             metrics=metrics,
-            reason="mesh already manifold & watertight (no changes needed; no ledger checkpoint written)",
+            reason="no defects repaired (0 changes made; no ledger checkpoint written)",
         )
     improved = (after["score"] >= before["score"]) and (after["manifold"] and after["watertight"])
     ok, ckpt_id, reason = _commit_surgery_ledger(
@@ -1964,11 +2777,13 @@ def brush_inspector_auto_repair(
         min_wall_floor_mm=eff_floor,
         obj=obj,
         pre_snapshot=snap,
+        pre_backup=backup,
         extra_failures=([] if improved else [f"score regressed {before['score']}->{after['score']}"]),
         metrics=metrics,
+        source_channel="repair",
     )
     if not ok:
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind="inspector_repair",
@@ -1981,6 +2796,7 @@ def brush_inspector_auto_repair(
             metrics=metrics,
             reason=reason,
         )
+    _discard_mesh_backup(backup)
     obj["atlas_proposal_state"] = "proposing"
     return SurgeryResult(
         ok=True,
@@ -2010,35 +2826,97 @@ def brush_kitbash_stamp_weld(
     import bpy
     from mathutils import Matrix, Vector
 
-    before = audit_bmesh_object(obj)
-    snap = _snapshot_mesh(obj)
+    before = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
+    sk_rej = _reject_if_shape_keys(obj, "kitbash_stamp", before)
+    if sk_rej is not None:
+        return sk_rej
 
     r_m = max(0.0006, stamp_radius_mm / 1000.0)
+    target_w = Vector(stamp_location_world)
+    # Fail closed BEFORE boolean if target point is not on/near the target mesh surface (prevents floating islands!)
+    try:
+        hit_ok, hit_loc_l, _hit_n_l, _hit_fi = obj.closest_point_on_mesh(obj.matrix_world.inverted() @ target_w)
+        surf_dist_m = ((obj.matrix_world @ hit_loc_l) - target_w).length if hit_ok else float("inf")
+    except Exception:
+        surf_dist_m = float("inf")
+    max_reach_m = max(r_m * 1.5, 0.004)
+    if surf_dist_m > max_reach_m:
+        return SurgeryResult(
+            ok=False,
+            brush_kind="kitbash_stamp",
+            accepted=False,
+            rolled_back=True,
+            checkpoint_id=None,
+            proposal_state="no_op",
+            before_audit=before,
+            after_audit=before,
+            metrics={"stamp_primitive": stamp_primitive, "stamp_radius_mm": stamp_radius_mm, "surface_distance_mm": round(surf_dist_m * 1000.0, 3)},
+            reason=(
+                f"kitbash stamp-weld target is {surf_dist_m*1000.0:.1f}mm from surface "
+                f"(aim cursor onto mesh surface; no ledger checkpoint written)"
+            ),
+        )
+
+    snap = _snapshot_mesh(obj)
+    backup = _clone_mesh_backup(obj)
+
     n_vec = Vector(stamp_normal_world).normalized()
     rot_q = Vector((0.0, 0.0, 1.0)).rotation_difference(n_vec)
-    # Seat base slightly inside target surface so Manifold union has clean overlap
-    loc_v = Vector(stamp_location_world) - n_vec * (r_m * 0.25)
+    loc_v = target_w - n_vec * (r_m * 0.25)
 
-    bm_s = bmesh.new()
-    if stamp_primitive == "spike_stud":
-        bmesh.ops.create_cone(bm_s, cap_ends=True, cap_tris=False, segments=24, radius1=r_m, radius2=r_m * 0.08, depth=r_m * 2.2)
-    elif stamp_primitive == "lug_bracket":
-        bmesh.ops.create_cube(bm_s, size=r_m * 1.6)
-        bmesh.ops.bevel(bm_s, geom=list(bm_s.edges), offset=r_m * 0.2, segments=2, affect="EDGES", clamp_overlap=True)
-    else:
-        bmesh.ops.create_cone(bm_s, cap_ends=True, cap_tris=False, segments=32, radius1=r_m, radius2=r_m * 0.82, depth=r_m * 1.1)
-    bmesh.ops.recalc_face_normals(bm_s, faces=bm_s.faces[:])
-    m_s = bpy.data.meshes.new("AtlasStampPartTmp")
-    bm_s.to_mesh(m_s)
-    bm_s.free()
+    o_s = None
+    m_s = None
+    try:
+        bm_s = bmesh.new()
+        if stamp_primitive == "spike_stud":
+            tip_r = min(r_m * 0.82, max(r_m * 0.28, 0.00075))
+            bmesh.ops.create_cone(bm_s, cap_ends=True, cap_tris=False, segments=24, radius1=r_m, radius2=tip_r, depth=r_m * 2.2)
+        elif stamp_primitive == "lug_bracket":
+            bmesh.ops.create_cube(bm_s, size=r_m * 1.6)
+            bmesh.ops.bevel(bm_s, geom=list(bm_s.edges), offset=r_m * 0.2, segments=2, affect="EDGES", clamp_overlap=True)
+        else:
+            bmesh.ops.create_cone(bm_s, cap_ends=True, cap_tris=False, segments=32, radius1=r_m, radius2=r_m * 0.82, depth=r_m * 1.1)
+        bmesh.ops.recalc_face_normals(bm_s, faces=bm_s.faces[:])
+        m_s = bpy.data.meshes.new("AtlasStampPartTmp")
+        bm_s.to_mesh(m_s)
+        bm_s.free()
 
-    o_s = bpy.data.objects.new("AtlasStampPartTmp", m_s)
-    bpy.context.scene.collection.objects.link(o_s)
-    o_s.matrix_world = Matrix.Translation(loc_v + n_vec * (r_m * 0.5)) @ rot_q.to_matrix().to_4x4()
+        o_s = bpy.data.objects.new("AtlasStampPartTmp", m_s)
+        bpy.context.scene.collection.objects.link(o_s)
+        o_s.matrix_world = Matrix.Translation(loc_v + n_vec * (r_m * 0.5)) @ rot_q.to_matrix().to_4x4()
 
-    _apply_manifold_boolean(obj, o_s, "UNION")
-    bpy.data.objects.remove(o_s, do_unlink=True)
-    bpy.data.meshes.remove(m_s, do_unlink=True)
+        _apply_manifold_boolean(obj, o_s, "UNION")
+    except Exception as exc:
+        _restore_mesh_backup(obj, backup)
+        return SurgeryResult(
+            ok=False,
+            brush_kind="kitbash_stamp",
+            accepted=False,
+            rolled_back=True,
+            checkpoint_id=None,
+            proposal_state="rolled_back",
+            before_audit=before,
+            after_audit=before,
+            reason=f"kitbash stamp-weld failed cleanly (mesh restored): {exc}",
+        )
+    finally:
+        if o_s is not None:
+            try:
+                bpy.data.objects.remove(o_s, do_unlink=True)
+            except Exception:
+                pass
+        if m_s is not None:
+            try:
+                if m_s.users == 0:
+                    bpy.data.meshes.remove(m_s, do_unlink=True)
+            except Exception:
+                pass
+        try:
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+        except Exception:
+            pass
 
     after = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
     vol_delta = round(float(after["volume_cm3"]) - float(before["volume_cm3"]), 4)
@@ -2048,7 +2926,7 @@ def brush_kitbash_stamp_weld(
         "volume_delta_cm3": vol_delta,
     }
     if abs(vol_delta) < 1e-4 and int(after.get("triangle_count", 0)) == int(before.get("triangle_count", 0)):
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind="kitbash_stamp",
@@ -2061,6 +2939,11 @@ def brush_kitbash_stamp_weld(
             metrics=metrics,
             reason=f"kitbash stamp-weld {stamp_primitive} produced 0 surface change at target (aim onto exterior surface; no ledger checkpoint written)",
         )
+    extra_fail: list[str] = []
+    if int(after.get("component_count", 1)) > int(before.get("component_count", 1)):
+        extra_fail.append(
+            f"stamp created disconnected shell (components {before.get('component_count')}->{after.get('component_count')})"
+        )
     ok, ckpt_id, reason = _commit_surgery_ledger(
         ledger,
         label=f"kitbash stamp-weld {stamp_primitive}",
@@ -2069,10 +2952,12 @@ def brush_kitbash_stamp_weld(
         min_wall_floor_mm=HARD_MIN_WALL_FLOOR_MM,
         obj=obj,
         pre_snapshot=snap,
+        pre_backup=backup,
+        extra_failures=extra_fail,
         metrics=metrics,
     )
     if not ok:
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind="kitbash_stamp",
@@ -2085,6 +2970,7 @@ def brush_kitbash_stamp_weld(
             metrics=metrics,
             reason=reason,
         )
+    _discard_mesh_backup(backup)
     obj["atlas_proposal_state"] = "proposing"
     return SurgeryResult(
         ok=True,
@@ -2114,52 +3000,175 @@ def brush_local_masked_trellis_weld(
     seed: int = 101,
     extra_worker_params: dict[str, Any] | None = None,
 ) -> SurgeryResult:
-    """Brush 6: Local Masked TRELLIS Weld Brush (painted region + prompt -> TRELLIS.2 -> Manifold union + monotonic repair)."""
+    """Brush 6: Local Masked TRELLIS Weld Brush (painted region + prompt -> TRELLIS.2 -> Manifold union + monotonic repair).
+
+    Uses an isolated internal slot sub-ledger so candidate generation attempts never pollute the user
+    ledger or hijack its head, cleans up all AtlasTrellisCandidate_* objects unconditionally, restores
+    the full mesh datablock atomically on any failure/exception, and labels dry-run strictly from the
+    worker's reported backend field.
+    """
     import bpy
     from mathutils import Vector
 
-    before = audit_bmesh_object(obj)
+    before = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
+    sk_rej = _reject_if_shape_keys(obj, "masked_trellis_weld", before)
+    if sk_rej is not None:
+        return sk_rej
+
     snap = _snapshot_mesh(obj)
+    backup = _clone_mesh_backup(obj)
+    before_scene_objs = set(bpy.data.objects.keys())
+    slot_work = Path(work_dir) / "masked_weld_slot"
 
-    plan = TrellisBuildPlan(
-        prompt=prompt,
-        target_height_mm=max(4.0, float(region_height_mm)),
-        require_manifold=True,
-        require_watertight=True,
-        min_wall_mm=0.6,
-        flat_base=True,
-        seed=seed,
-        max_regen=2,
-        extra_worker_params=dict(extra_worker_params or {}),
-    )
-    slot = AtlasTrellisSlot(
-        client=client,
-        ledger=ledger,
-        adapter=BlenderMeshAdapter(ingine_client=client),
-        work_dir=Path(work_dir) / "masked_weld_slot",
-        discovery_path=discovery_path,
-        bearer_token=bearer_token,
-    )
-    outcome = slot.run_closed_loop(plan)
-    if not outcome.ok or not outcome.winning_asset_path:
-        return SurgeryResult(
-            ok=False,
-            brush_kind="masked_trellis_weld",
-            accepted=False,
-            rolled_back=True,
-            checkpoint_id=outcome.winning_checkpoint_id or None,
-            proposal_state="rolled_back",
-            before_audit=before,
-            after_audit=before,
-            metrics={"trellis_outcome": outcome.to_dict()},
-            reason=f"TRELLIS generation failed: {outcome.reason}",
+    try:
+        plan = TrellisBuildPlan(
+            prompt=prompt,
+            target_height_mm=max(4.0, float(region_height_mm)),
+            require_manifold=True,
+            require_watertight=True,
+            min_wall_mm=0.6,
+            flat_base=True,
+            seed=seed,
+            max_regen=2,
+            extra_worker_params=dict(extra_worker_params or {}),
         )
+        with AtlasVerifiedLedger(slot_work / ".slot_ledger") as slot_ledger:
+            slot = AtlasTrellisSlot(
+                client=client,
+                ledger=slot_ledger,
+                adapter=BlenderMeshAdapter(ingine_client=client),
+                work_dir=slot_work,
+                discovery_path=discovery_path,
+                bearer_token=bearer_token,
+            )
+            outcome = slot.run_closed_loop(plan)
 
-    # Import winning TRELLIS GLB and anchor it slightly embedded into the painted region for clean Manifold union
-    before_objs = set(bpy.data.objects.keys())
-    bpy.ops.import_scene.gltf(filepath=outcome.winning_asset_path)
-    part_objs = [o for o in bpy.data.objects if o.name not in before_objs and o.type == "MESH"]
-    if not part_objs:
+        if not outcome.ok or not outcome.winning_asset_path:
+            _restore_mesh_backup(obj, backup)
+            return SurgeryResult(
+                ok=False,
+                brush_kind="masked_trellis_weld",
+                accepted=False,
+                rolled_back=True,
+                checkpoint_id=None,
+                proposal_state="rolled_back",
+                before_audit=before,
+                after_audit=before,
+                metrics={"trellis_outcome": outcome.to_dict()},
+                reason=f"TRELLIS generation failed: {outcome.reason}",
+            )
+
+        # Read worker-reported backend directly from the winning attempt (never from env var or prompt substrings!)
+        worker_backend = ""
+        if outcome.attempts and 0 <= outcome.winning_attempt < len(outcome.attempts):
+            t_dict = outcome.attempts[outcome.winning_attempt].get("trellis_result") or {}
+            worker_backend = str(t_dict.get("backend") or "")
+        is_dry_run = (worker_backend == "trellis2-dry-run-cpu") or ("dry-run" in worker_backend.lower())
+
+        # Import winning TRELLIS GLB and anchor it embedded into the target surface for clean Manifold union
+        before_imp = set(bpy.data.objects.keys())
+        bpy.ops.import_scene.gltf(filepath=outcome.winning_asset_path)
+        part_objs = [o for o in bpy.data.objects if o.name not in before_imp and o.type == "MESH"]
+        if not part_objs:
+            _restore_mesh_backup(obj, backup)
+            return SurgeryResult(
+                ok=False,
+                brush_kind="masked_trellis_weld",
+                accepted=False,
+                rolled_back=True,
+                checkpoint_id=None,
+                proposal_state="rolled_back",
+                before_audit=before,
+                after_audit=before,
+                reason="Imported winning TRELLIS GLB contained zero mesh objects",
+            )
+        part = part_objs[0]
+        bpy.ops.object.select_all(action="DESELECT")
+        part.select_set(True)
+        bpy.context.view_layer.objects.active = part
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+        p_coords = [part.matrix_world @ Vector(c) for c in part.bound_box]
+        p_min_z = min(c.z for c in p_coords)
+        p_cx = 0.5 * (min(c.x for c in p_coords) + max(c.x for c in p_coords))
+        p_cy = 0.5 * (min(c.y for c in p_coords) + max(c.y for c in p_coords))
+        anchor_world = Vector(region_center_world)
+        try:
+            hit_ok, hit_loc_l, _hit_n_l, _hit_fi = obj.closest_point_on_mesh(obj.matrix_world.inverted() @ anchor_world)
+            if hit_ok:
+                hit_w = obj.matrix_world @ hit_loc_l
+                if (hit_w - anchor_world).length <= max(0.015, (region_height_mm / 1000.0) * 1.5):
+                    anchor_world = hit_w
+        except Exception:
+            pass
+        embed_m = max(0.0012, (region_height_mm / 1000.0) * 0.16)
+        part.location = anchor_world - Vector((p_cx, p_cy, p_min_z + embed_m))
+        bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+        repair_bmesh_object(part, merge_distance=1e-5)
+
+        _apply_manifold_boolean(obj, part, "UNION")
+
+        after = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
+        if not (after["manifold"] and after["watertight"]):
+            repair_bmesh_object(obj)
+            after = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
+
+        metrics = {
+            "trellis_checkpoint_id": outcome.winning_checkpoint_id,
+            "trellis_asset_sha256": outcome.winning_asset_sha256,
+            "trellis_attempts": outcome.total_attempts,
+            "worker_backend": worker_backend,
+            "dry_run": is_dry_run,
+            "volume_delta_cm3": round(float(after["volume_cm3"]) - float(before["volume_cm3"]), 4),
+        }
+        extra_fail: list[str] = []
+        if int(after.get("component_count", 1)) > int(before.get("component_count", 1)):
+            extra_fail.append(
+                f"TRELLIS weld created disconnected shell (components {before.get('component_count')}->{after.get('component_count')})"
+            )
+        ok, ckpt_id, reason = _commit_surgery_ledger(
+            ledger,
+            label=f"trellis {'(dry-run) ' if is_dry_run else ''}weld ({prompt[:22]})",
+            before_audit=before,
+            after_audit=after,
+            min_wall_floor_mm=HARD_MIN_WALL_FLOOR_MM,
+            obj=obj,
+            pre_snapshot=snap,
+            pre_backup=backup,
+            extra_failures=extra_fail,
+            metrics=metrics,
+            source_channel="trellis",
+        )
+        if not ok:
+            _restore_mesh_backup(obj, backup)
+            return SurgeryResult(
+                ok=False,
+                brush_kind="masked_trellis_weld",
+                accepted=False,
+                rolled_back=True,
+                checkpoint_id=ckpt_id,
+                proposal_state="rolled_back",
+                before_audit=before,
+                after_audit=after,
+                metrics=metrics,
+                reason=reason,
+            )
+        _discard_mesh_backup(backup)
+        obj["atlas_proposal_state"] = "proposing"
+        return SurgeryResult(
+            ok=True,
+            brush_kind="masked_trellis_weld",
+            accepted=True,
+            rolled_back=False,
+            checkpoint_id=ckpt_id,
+            proposal_state="proposing",
+            before_audit=before,
+            after_audit=after,
+            metrics=metrics,
+            reason="TRELLIS (dry-run) weld verified" if is_dry_run else "TRELLIS weld verified",
+        )
+    except Exception as exc:
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind="masked_trellis_weld",
@@ -2169,90 +3178,25 @@ def brush_local_masked_trellis_weld(
             proposal_state="rolled_back",
             before_audit=before,
             after_audit=before,
-            reason="Imported winning TRELLIS GLB contained zero mesh objects",
+            reason=f"TRELLIS weld failed cleanly (mesh restored): {exc}",
         )
-    part = part_objs[0]
-    bpy.ops.object.select_all(action="DESELECT")
-    part.select_set(True)
-    bpy.context.view_layer.objects.active = part
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-
-    p_coords = [part.matrix_world @ Vector(c) for c in part.bound_box]
-    p_min_z = min(c.z for c in p_coords)
-    p_cx = 0.5 * (min(c.x for c in p_coords) + max(c.x for c in p_coords))
-    p_cy = 0.5 * (min(c.y for c in p_coords) + max(c.y for c in p_coords))
-    # Snap anchor onto actual target mesh surface near region_center_world so sculpted displacement doesn't create razor seams
-    anchor_world = Vector(region_center_world)
-    try:
-        hit_ok, hit_loc_l, _hit_n_l, _hit_fi = obj.closest_point_on_mesh(obj.matrix_world.inverted() @ anchor_world)
-        if hit_ok:
-            hit_w = obj.matrix_world @ hit_loc_l
-            if (hit_w - anchor_world).length <= max(0.015, (region_height_mm / 1000.0) * 1.5):
-                anchor_world = hit_w
-    except Exception:
-        pass
-    embed_m = max(0.0012, (region_height_mm / 1000.0) * 0.16)
-    part.location = anchor_world - Vector((p_cx, p_cy, p_min_z + embed_m))
-    bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
-    # glTF re-import splits vertices along UV/flat-shading seams; weld before Manifold boolean
-    repair_bmesh_object(part, merge_distance=1e-5)
-
-    _apply_manifold_boolean(obj, part, "UNION")
-    pm = part.data
-    bpy.data.objects.remove(part, do_unlink=True)
-    bpy.data.meshes.remove(pm, do_unlink=True)
-
-    after = audit_bmesh_object(obj)
-    if not (after["manifold"] and after["watertight"]):
-        repair_bmesh_object(obj)
-        after = audit_bmesh_object(obj)
-
-    outcome_dict = outcome.to_dict()
-    is_dry_run = bool((extra_worker_params or {}).get("dry_run_profile")) or ("dry" in json.dumps(outcome_dict).lower())
-    metrics = {
-        "trellis_checkpoint_id": outcome.winning_checkpoint_id,
-        "trellis_asset_sha256": outcome.winning_asset_sha256,
-        "trellis_attempts": outcome.total_attempts,
-        "dry_run": is_dry_run,
-        "volume_delta_cm3": round(float(after["volume_cm3"]) - float(before["volume_cm3"]), 4),
-    }
-    ok, ckpt_id, reason = _commit_surgery_ledger(
-        ledger,
-        label=f"masked trellis weld ({prompt[:28]})",
-        before_audit=before,
-        after_audit=after,
-        min_wall_floor_mm=HARD_MIN_WALL_FLOOR_MM,
-        obj=obj,
-        pre_snapshot=snap,
-        metrics=metrics,
-    )
-    if not ok:
-        _restore_mesh(obj, snap)
-        return SurgeryResult(
-            ok=False,
-            brush_kind="masked_trellis_weld",
-            accepted=False,
-            rolled_back=True,
-            checkpoint_id=ckpt_id,
-            proposal_state="rolled_back",
-            before_audit=before,
-            after_audit=after,
-            metrics=metrics,
-            reason=reason,
-        )
-    obj["atlas_proposal_state"] = "proposing"
-    return SurgeryResult(
-        ok=True,
-        brush_kind="masked_trellis_weld",
-        accepted=True,
-        rolled_back=False,
-        checkpoint_id=ckpt_id,
-        proposal_state="proposing",
-        before_audit=before,
-        after_audit=after,
-        metrics=metrics,
-        reason="local TRELLIS boolean weld (dry-run)" if is_dry_run else "local TRELLIS boolean weld verified",
-    )
+    finally:
+        # Unconditionally remove ALL temporary objects created during slot & import (AtlasTrellisCandidate_a*, part, etc.)
+        for o in list(bpy.data.objects):
+            if o.name not in before_scene_objs:
+                try:
+                    m = o.data if o.type == "MESH" else None
+                    bpy.data.objects.remove(o, do_unlink=True)
+                    if m is not None and m.users == 0:
+                        bpy.data.meshes.remove(m, do_unlink=True)
+                except Exception:
+                    pass
+        try:
+            bpy.ops.object.select_all(action="DESELECT")
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+        except Exception:
+            pass
 
 
 # ---------------------------------------------------------------------------
@@ -2307,9 +3251,9 @@ def compute_mesh_diagnostics(
     *,
     min_wall_floor_mm: float = 1.2,
     overhang_deg: float = 45.0,
-    max_wall_samples: int = 2000,
+    max_wall_samples: int = 0,
 ) -> dict[str, Any]:
-    """Compute live overhang, thin-wall, trapped-pocket, and Center-of-Mass stability diagnostics."""
+    """Compute live overhang, thin-wall (all triangles + all vertices), trapped-pocket, and CoM stability diagnostics."""
     import bmesh
     import bpy
     from mathutils import Vector
@@ -2325,6 +3269,7 @@ def compute_mesh_diagnostics(
         bmesh.ops.triangulate(bm, faces=bm.faces[:])
         bm.verts.ensure_lookup_table()
         bm.faces.ensure_lookup_table()
+        bm.normal_update()
 
         z_min = min((v.co.z for v in bm.verts), default=0.0)
         bvh = BVHTree.FromBMesh(bm)
@@ -2333,8 +3278,18 @@ def compute_mesh_diagnostics(
         overhang_indices: list[int] = []
         thin_wall_indices: list[int] = []
         min_wall_mm: float | None = None
-        step = max(1, len(bm.faces) // max(1, max_wall_samples)) if len(bm.faces) > max_wall_samples else 1
+        step = (
+            max(1, len(bm.faces) // max(1, max_wall_samples))
+            if (max_wall_samples > 0 and len(bm.faces) > max_wall_samples)
+            else 1
+        )
         eps = 1e-5
+        v_eps = 2e-5
+
+        boundary_edges = sum(1 for e in bm.edges if len(e.link_faces) == 1)
+        watertight = boundary_edges == 0 and len(bm.faces) >= 4
+        vol_signed = bm.calc_volume(signed=True)
+        inverted_closed_shell = bool(watertight and vol_signed <= 0.0)
 
         # Exact 3D signed-tetrahedron volume & Center of Mass
         total_vol6 = 0.0
@@ -2345,9 +3300,9 @@ def compute_mesh_diagnostics(
             c = f.calc_center_median()
             if n.z < overhang_cos and (c.z - z_min) * 1000.0 > 0.25:
                 overhang_indices.append(i)
-            if i % step == 0 and f.calc_area() > 1e-12:
-                hit_loc, _hn, _hi, hit_dist = bvh.ray_cast(c - n * eps, -n)
-                if hit_loc is not None and hit_dist is not None:
+            if not inverted_closed_shell and i % step == 0 and f.calc_area() > 1e-12:
+                hit_loc, hn, _hi, hit_dist = bvh.ray_cast(c - n * eps, -n)
+                if hit_loc is not None and hit_dist is not None and (hn is None or hn.dot(n) < -0.25):
                     w_mm = (hit_dist + eps) * 1000.0
                     if min_wall_mm is None or w_mm < min_wall_mm:
                         min_wall_mm = w_mm
@@ -2358,6 +3313,19 @@ def compute_mesh_diagnostics(
                 v6 = v0.dot(v1.cross(v2))
                 total_vol6 += v6
                 com_acc += (v0 + v1 + v2) * (v6 / 4.0)
+
+        if not inverted_closed_shell:
+            for vi, v in enumerate(bm.verts):
+                vn = v.normal
+                if vn.length < 0.5:
+                    continue
+                hit_loc, hn, _hi, hit_dist = bvh.ray_cast(v.co - vn * v_eps, -vn)
+                if hit_loc is not None and hit_dist is not None and (hn is None or hn.dot(vn) < -0.25):
+                    w_mm = (hit_dist + v_eps) * 1000.0
+                    if min_wall_mm is None or w_mm < min_wall_mm:
+                        min_wall_mm = w_mm
+                    if w_mm < min_wall_floor_mm:
+                        thin_wall_indices.append(-(vi + 1))
 
         # Trapped interior pockets: disconnected closed shells whose signed volume is negative (inward cavity)
         visited = [False] * len(bm.faces)
@@ -2378,7 +3346,6 @@ def compute_mesh_diagnostics(
                         if not visited[nf.index]:
                             visited[nf.index] = True
                             q.append(nf)
-            # Negative signed-volume disconnected shell = completely sealed unvented internal cavity
             if comp_vol6 < -1e-12:
                 trapped_cavities += 1
 
@@ -2389,7 +3356,6 @@ def compute_mesh_diagnostics(
         else:
             com = Vector((0.0, 0.0, 0.0))
 
-        # Base contact footprint (vertices within 0.5 mm of z_min)
         base_pts = [(v.co.x, v.co.y) for v in bm.verts if (v.co.z - z_min) * 1000.0 <= 0.5]
         hull = _convex_hull_2d(base_pts)
         stable, margin_m = _point_in_convex_polygon_margin((com.x, com.y), hull)
@@ -2405,7 +3371,7 @@ def compute_mesh_diagnostics(
                 "floor_mm": min_wall_floor_mm,
                 "flagged_samples": len(thin_wall_indices),
                 "min_wall_mm": round(min_wall_mm, 4) if min_wall_mm is not None else None,
-                "ok": (min_wall_mm is not None and min_wall_mm >= min_wall_floor_mm - 1e-3),
+                "ok": (min_wall_mm is not None and min_wall_mm >= min_wall_floor_mm),
             },
             "trapped_pockets": {
                 "count": trapped_cavities,
@@ -2569,7 +3535,7 @@ def apply_sculpt_alpha_stamp(
     min_wall_floor_mm: float = 1.2,
     ledger: AtlasVerifiedLedger | None = None,
 ) -> SurgeryResult:
-    """Stamp a 16-bit sculpt alpha onto a Blender mesh with EXACT 0.0 border and wall-thickness floor guard."""
+    """Stamp a 16-bit sculpt alpha onto a Blender mesh in-place with EXACT 0.0 border and wall-thickness floor guard."""
     import bmesh
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
@@ -2577,11 +3543,12 @@ def apply_sculpt_alpha_stamp(
     eff_floor = max(HARD_MIN_WALL_FLOOR_MM, float(min_wall_floor_mm))
     before = audit_bmesh_object(obj, min_wall_threshold_mm=eff_floor)
     snap = _snapshot_mesh(obj)
+    backup = _clone_mesh_backup(obj)
 
     _w, _h, _bd, _ct, grid = decode_png_luminance(Path(alpha.png16_path).read_bytes())
     radius_m = max(0.0005, radius_mm / 1000.0)
     amp_m = amplitude_mm / 1000.0
-    floor_m = max(0.0002, eff_floor / 1000.0)
+    floor_m = max(0.0002, (eff_floor + 0.005) / 1000.0)
 
     inv_mat = obj.matrix_world.inverted()
     c_local = inv_mat @ Vector(center_world)
@@ -2595,7 +3562,6 @@ def apply_sculpt_alpha_stamp(
 
     closest_v = min(bm.verts, key=lambda vv: (vv.co - c_local).length) if bm.verts else None
     front_n = closest_v.normal.normalized() if (closest_v is not None and closest_v.normal.length > 1e-8) else Vector((0.0, 0.0, 1.0))
-    # Build orthonormal tangent frame (T, B, front_n)
     ref_up = Vector((1.0, 0.0, 0.0)) if abs(front_n.z) > 0.9 else Vector((0.0, 0.0, 1.0))
     tangent = front_n.cross(ref_up).normalized()
     bitangent = front_n.cross(tangent).normalized()
@@ -2606,19 +3572,18 @@ def apply_sculpt_alpha_stamp(
     eps = 1e-5
     orig_co: dict[int, Vector] = {}
     target_delta: dict[int, Vector] = {}
+    new_coords: dict[int, Vector] = {}
 
     for v in bm.verts:
         n = v.normal
         if n.length < 1e-8 or n.dot(front_n) <= 0.15:
             continue
         rel = v.co - c_local
-        # Enforce 3D proximity along both radial and surface-normal axes so distant faces/cube corners are never hit
         if abs(rel.dot(front_n)) > radius_m * 0.65 or rel.length > radius_m * 1.35:
             continue
         u_off = rel.dot(tangent) / radius_m
         v_off = rel.dot(bitangent) / radius_m
         radial = math.hypot(u_off, v_off)
-        # Check border vertices strictly outside/on the stamp rim
         if radial >= 0.999 or abs(u_off) >= 1.0 or abs(v_off) >= 1.0:
             if radial <= 1.25:
                 border_verts_checked += 1
@@ -2626,11 +3591,10 @@ def apply_sculpt_alpha_stamp(
         u = 0.5 + 0.5 * u_off
         vv_coord = 0.5 + 0.5 * v_off
         h_val = sample_heightfield_bilinear(grid, u, vv_coord, tile=(alpha.mode == "rake"))
-        signed_h = h_val - alpha.midlevel  # positive = emboss outward, negative = carve inward
+        signed_h = h_val - alpha.midlevel
         disp = amp_m * signed_h
 
         if disp < 0.0:
-            # Inward carve: enforce hard physical wall-thickness floor guard
             hit_loc, _hn, _hi, hit_dist = bvh.ray_cast(v.co - n * eps, -n)
             if hit_loc is not None and hit_dist is not None:
                 local_wall = hit_dist + eps
@@ -2639,28 +3603,51 @@ def apply_sculpt_alpha_stamp(
                     disp = -max_inward
                     clamped += 1
         delta = front_n * disp
-        orig_co[v.index] = v.co.copy()
-        target_delta[v.index] = delta
-        v.co += delta
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.to_mesh(obj.data)
-    obj.data.update()
+        if delta.length > 1e-9:
+            orig_co[v.index] = v.co.copy()
+            target_delta[v.index] = delta
+            new_coords[v.index] = v.co + delta
     bm.free()
 
+    if not orig_co:
+        _discard_mesh_backup(backup)
+        return SurgeryResult(
+            ok=False,
+            brush_kind="sculpt_alpha",
+            accepted=False,
+            rolled_back=True,
+            checkpoint_id=None,
+            proposal_state="no_op",
+            before_audit=before,
+            after_audit=before,
+            metrics={
+                "alpha_id": alpha.alpha_id,
+                "alpha_sha256": alpha.png16_sha256,
+                "alpha_mode": alpha.mode,
+                "alpha_midlevel": alpha.midlevel,
+                "affected_verts": 0,
+                "clamped_verts": clamped,
+                "border_verts_checked": border_verts_checked,
+                "max_border_displacement_mm": 0.0,
+                "max_interior_displacement_mm": 0.0,
+                "min_wall_floor_mm": eff_floor,
+                "min_wall_after_mm": before.get("min_wall_mm"),
+            },
+            reason=f"alpha stamp moved 0 vertices within radius {radius_mm:.1f}mm at target (no ledger checkpoint written)",
+        )
+
+    _apply_vertex_coords_in_place(obj, new_coords)
     after, backoff_clamped = _backoff_mesh_for_wall_floor(obj, orig_co, target_delta, eff_floor)
     clamped = max(clamped, backoff_clamped)
 
-    # Measure FINAL actual displacement directly from committed vertex positions (never stale pre-backoff values)
     affected = 0
     max_interior_disp_mm = 0.0
-    if orig_co:
-        verts_now = obj.data.vertices
-        for idx, oco in orig_co.items():
-            d_mm = (verts_now[idx].co - oco).length * 1000.0
-            if d_mm > 1e-4:
-                affected += 1
-                max_interior_disp_mm = max(max_interior_disp_mm, d_mm)
+    verts_now = obj.data.vertices
+    for idx, oco in orig_co.items():
+        d_mm = (verts_now[idx].co - oco).length * 1000.0
+        if d_mm > 1e-4:
+            affected += 1
+            max_interior_disp_mm = max(max_interior_disp_mm, d_mm)
 
     metrics = {
         "alpha_id": alpha.alpha_id,
@@ -2676,7 +3663,7 @@ def apply_sculpt_alpha_stamp(
         "min_wall_after_mm": after.get("min_wall_mm"),
     }
     if affected == 0:
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind="sculpt_alpha",
@@ -2697,10 +3684,11 @@ def apply_sculpt_alpha_stamp(
         min_wall_floor_mm=eff_floor,
         obj=obj,
         pre_snapshot=snap,
+        pre_backup=backup,
         metrics=metrics,
     )
     if not ok:
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind="sculpt_alpha",
@@ -2713,6 +3701,7 @@ def apply_sculpt_alpha_stamp(
             metrics=metrics,
             reason=reason,
         )
+    _discard_mesh_backup(backup)
     obj["atlas_proposal_state"] = "proposing"
     return SurgeryResult(
         ok=True,
@@ -2739,7 +3728,7 @@ def apply_sculpt_alpha_rake_stroke(
     min_wall_floor_mm: float = 1.2,
     ledger: AtlasVerifiedLedger | None = None,
 ) -> SurgeryResult:
-    """Drag a Mode B seamless 16-bit sculpt alpha along a multi-point rake curve with wall-floor guard."""
+    """Drag a Mode B seamless 16-bit sculpt alpha along a multi-point rake curve in-place with wall-floor guard."""
     import bmesh
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
@@ -2750,16 +3739,16 @@ def apply_sculpt_alpha_rake_stroke(
     eff_floor = max(HARD_MIN_WALL_FLOOR_MM, float(min_wall_floor_mm))
     before = audit_bmesh_object(obj, min_wall_threshold_mm=eff_floor)
     snap = _snapshot_mesh(obj)
+    backup = _clone_mesh_backup(obj)
 
     _w, _h, _bd, _ct, grid = decode_png_luminance(Path(alpha.png16_path).read_bytes())
     radius_m = max(0.0005, radius_mm / 1000.0)
     pitch_m = max(0.001, tile_pitch_mm / 1000.0)
     amp_m = amplitude_mm / 1000.0
-    floor_m = max(0.0002, eff_floor / 1000.0)
+    floor_m = max(0.0002, (eff_floor + 0.005) / 1000.0)
 
     inv_mat = obj.matrix_world.inverted()
     poly = [inv_mat @ Vector(p) for p in stroke_points_world]
-    # Precompute cumulative arc length along the stroke polyline for continuous seamless tiling
     cum_s: list[float] = [0.0]
     for i in range(len(poly) - 1):
         cum_s.append(cum_s[-1] + (poly[i + 1] - poly[i]).length)
@@ -2772,7 +3761,6 @@ def apply_sculpt_alpha_rake_stroke(
     bm.normal_update()
     bvh = BVHTree.FromBMesh(bm)
 
-    # Dominant front-facing normal across the stroke
     acc_n = Vector((0.0, 0.0, 0.0))
     for p in poly:
         cv = min(bm.verts, key=lambda vv: (vv.co - p).length)
@@ -2784,12 +3772,12 @@ def apply_sculpt_alpha_rake_stroke(
     eps = 1e-5
     orig_co: dict[int, Vector] = {}
     target_delta: dict[int, Vector] = {}
+    new_coords: dict[int, Vector] = {}
 
     for v in bm.verts:
         n = v.normal
         if n.length < 1e-8 or n.dot(front_n) <= 0.15:
             continue
-        # Find closest point along polyline + arc-length parameter s + local tangent
         best_d = float("inf")
         best_s = 0.0
         best_q = poly[0]
@@ -2814,12 +3802,10 @@ def apply_sculpt_alpha_rake_stroke(
                 best_tan = tan
         if best_d >= radius_m:
             continue
-        # Signed transverse offset perpendicular to stroke tangent & surface normal
         bitan = front_n.cross(best_tan)
         bitan = bitan.normalized() if bitan.length > 1e-8 else Vector((0.0, 1.0, 0.0))
         rel = v.co - best_q
         trans = rel.dot(bitan)
-        # Smooth transverse + end-cap taper so the raked band blends cleanly into the surface
         w_trans = _brush_falloff_weight(best_d, radius_m, "SMOOTH")
         u_tile = (best_s / pitch_m) % 1.0
         v_tile = (0.5 + 0.5 * (trans / radius_m)) % 1.0
@@ -2837,28 +3823,51 @@ def apply_sculpt_alpha_rake_stroke(
                     clamped += 1
 
         delta = n * disp
-        orig_co[v.index] = v.co.copy()
-        target_delta[v.index] = delta
-        v.co += delta
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.to_mesh(obj.data)
-    obj.data.update()
+        if delta.length > 1e-9:
+            orig_co[v.index] = v.co.copy()
+            target_delta[v.index] = delta
+            new_coords[v.index] = v.co + delta
     bm.free()
 
+    if not orig_co:
+        _discard_mesh_backup(backup)
+        return SurgeryResult(
+            ok=False,
+            brush_kind="sculpt_alpha_rake",
+            accepted=False,
+            rolled_back=True,
+            checkpoint_id=None,
+            proposal_state="no_op",
+            before_audit=before,
+            after_audit=before,
+            metrics={
+                "alpha_id": alpha.alpha_id,
+                "alpha_sha256": alpha.png16_sha256,
+                "alpha_mode": alpha.mode,
+                "stroke_length_mm": round(total_len * 1000.0, 3),
+                "tile_repeats": round(total_len / pitch_m, 2),
+                "affected_verts": 0,
+                "clamped_verts": clamped,
+                "max_displacement_mm": 0.0,
+                "seam_max_diff": alpha.seam_max_diff,
+                "min_wall_floor_mm": eff_floor,
+                "min_wall_after_mm": before.get("min_wall_mm"),
+            },
+            reason=f"alpha rake moved 0 vertices within radius {radius_mm:.1f}mm along stroke (no ledger checkpoint written)",
+        )
+
+    _apply_vertex_coords_in_place(obj, new_coords)
     after, backoff_clamped = _backoff_mesh_for_wall_floor(obj, orig_co, target_delta, eff_floor)
     clamped = max(clamped, backoff_clamped)
 
-    # Measure FINAL actual displacement directly from committed vertex positions (never stale pre-backoff values)
     affected = 0
     max_disp_mm = 0.0
-    if orig_co:
-        verts_now = obj.data.vertices
-        for idx, oco in orig_co.items():
-            d_mm = (verts_now[idx].co - oco).length * 1000.0
-            if d_mm > 1e-4:
-                affected += 1
-                max_disp_mm = max(max_disp_mm, d_mm)
+    verts_now = obj.data.vertices
+    for idx, oco in orig_co.items():
+        d_mm = (verts_now[idx].co - oco).length * 1000.0
+        if d_mm > 1e-4:
+            affected += 1
+            max_disp_mm = max(max_disp_mm, d_mm)
 
     metrics = {
         "alpha_id": alpha.alpha_id,
@@ -2874,7 +3883,7 @@ def apply_sculpt_alpha_rake_stroke(
         "min_wall_after_mm": after.get("min_wall_mm"),
     }
     if affected == 0:
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind="sculpt_alpha_rake",
@@ -2895,10 +3904,11 @@ def apply_sculpt_alpha_rake_stroke(
         min_wall_floor_mm=eff_floor,
         obj=obj,
         pre_snapshot=snap,
+        pre_backup=backup,
         metrics=metrics,
     )
     if not ok:
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
         return SurgeryResult(
             ok=False,
             brush_kind="sculpt_alpha_rake",
@@ -2911,6 +3921,7 @@ def apply_sculpt_alpha_rake_stroke(
             metrics=metrics,
             reason=reason,
         )
+    _discard_mesh_backup(backup)
     obj["atlas_proposal_state"] = "proposing"
     return SurgeryResult(
         ok=True,
@@ -3477,23 +4488,13 @@ def apply_fork_selection(
 ) -> dict[str, Any]:
     """Commit Pick A/B/C, Blend A+B, or non-destructive Discard on a target mesh with Verified Ledger."""
     before = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
-    snap = _snapshot_mesh(obj)
     by_slot = {c.slot: c for c in proposal.candidates}
 
     if action == "discard":
-        # Original target mesh is never mutated during /fork previews; leave geometry, UVs, vertex groups,
-        # and material slots 100% untouched and verify geometry hash matches.
+        # Original target mesh is never mutated during /fork previews; leave geometry & ALL attributes 100% untouched
+        # and write ZERO ledger checkpoints for a non-mutating discard!
         after = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
         restored_exact = after["geometry_sha256"] == before["geometry_sha256"]
-        if ledger is not None:
-            ledger.append_checkpoint(
-                label=f"fork discard ({proposal.assessment.prompt[:28]})",
-                scene_sha256=after["geometry_sha256"],
-                source_channel="manual",
-                verification="verified" if restored_exact else "failed",
-                verification_report={"action": "discard", "restored_exact": restored_exact, "mesh_untouched": True},
-                advance_head=False,
-            )
         obj["atlas_proposal_state"] = "rolled_back"
         return {
             "action": "discard",
@@ -3505,9 +4506,10 @@ def apply_fork_selection(
             "after_audit": after,
         }
 
+    snap = _snapshot_mesh(obj)
+    backup = _clone_mesh_backup(obj)
+
     if action == "blend_AB":
-        # Sequential patch composition: applies Candidate A followed by Candidate B on the target patch,
-        # then verifies manifold/watertight/>=1.2mm atomically before committing a single ledger checkpoint.
         assert "A" in by_slot and "B" in by_slot, "blend_AB requires candidates A and B"
         res_a = apply_fork_candidate_to_patch(
             obj, by_slot["A"], stroke_points_world=stroke_points_world, alpha_library_dir=alpha_library_dir, seed=seed, ledger=None
@@ -3531,11 +4533,14 @@ def apply_fork_selection(
             min_wall_floor_mm=HARD_MIN_WALL_FLOOR_MM,
             obj=obj,
             pre_snapshot=snap,
+            pre_backup=backup,
             extra_failures=extra_fail,
             metrics={"composition_mode": "sequential_A_then_B_patch_application", "part_A": res_a.get("primary_metrics"), "part_B": res_b.get("metrics")},
         )
         if not ok:
-            _restore_mesh(obj, snap)
+            _restore_mesh_backup(obj, backup)
+        else:
+            _discard_mesh_backup(backup)
         return {
             "action": "blend_AB",
             "composition_mode": "sequential_A_then_B_patch_application",
@@ -3562,10 +4567,13 @@ def apply_fork_selection(
         min_wall_floor_mm=HARD_MIN_WALL_FLOOR_MM,
         obj=obj,
         pre_snapshot=snap,
+        pre_backup=backup,
         extra_failures=extra_fail,
         metrics={"slot": slot, "candidate_label": by_slot[slot].label},
     )
     if not ok:
-        _restore_mesh(obj, snap)
+        _restore_mesh_backup(obj, backup)
         res["ok"] = False
+    else:
+        _discard_mesh_backup(backup)
     return {"action": action, "slot": slot, "ok": bool(ok), "checkpoint_id": ckpt_id, "reason": reason, "result": res, "after_audit": after}

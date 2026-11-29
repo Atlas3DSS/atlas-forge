@@ -5,9 +5,8 @@
   "upstream_tag": "v5.2.5",
   "upstream_commit": "5f2fd03c4701bff02694e06c861d9a4658155710",
   "upstream_libs_commit": "754e07f9c992d03370bf944e66d9fb03177b0fc0",
-  "atlas_fork_commit": "9bd88760253ceda38ae87a13ba42bd2e36a5e58f",
   "diff_patch_file": "atlas-forge-5.2.5-upstream-diff.patch",
-  "diff_patch_sha256": "746d6b9161b482aeda7d6dd34e48494cfef393a80a0ab5002fc31fd8e4798dd0",
-  "diff_patch_bytes": 581915,
-  "generated_at": "2026-11-29T21:29:43Z"
+  "diff_patch_sha256": "66a397d52a98786ca84f2d650e72f267cd00f6192efbc7c98637ef8da6cf4e67",
+  "diff_patch_bytes": 648259,
+  "generated_at": "2026-11-29T22:47:54Z"
 }

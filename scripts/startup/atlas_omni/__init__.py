@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import queue
 import re
+import shutil
 import threading
 import time
 import uuid
@@ -36,7 +37,12 @@ from .ipc_client import AtlasIngineClient, IngineHealth, TrellisResult
 from .omni_brush import (
     HARD_MIN_WALL_FLOOR_MM,
     OmniBrushProgram,
+    _clone_mesh_backup,
+    _commit_surgery_ledger,
+    _discard_mesh_backup,
+    _ensure_object_uuid,
     _restore_mesh,
+    _restore_mesh_backup,
     _save_full_snapshot_to_ledger,
     _snapshot_mesh,
     apply_fork_candidate_to_patch,
@@ -51,10 +57,10 @@ from .omni_brush import (
     brush_kitbash_stamp_weld,
     brush_local_masked_trellis_weld,
     brush_support_scar_heal,
+    compile_omni_brush_candidates,
     compile_omni_brush_prompt,
     compute_mesh_diagnostics,
     ensure_baseline_checkpoint,
-    compile_omni_brush_candidates,
     restore_mesh_from_checkpoint,
     synthesize_or_convert_sculpt_alpha,
 )
@@ -82,11 +88,13 @@ _ENGINE_STATUS = "offline"
 _OMNI_STATE: dict = {
     "mode": "idle",  # idle | focused | listening | working | proposing | failed
     "draft": "",
+    "working_label": "",
     "receipt": None,  # {"seq": int, "label": str, "state": str, "until": float}
     "error_msg": "",
     "sketch_strokes": [],  # list[list[tuple[float, float]]]
     "sketch_strokes_world": [],  # optional pre-projected 3D world strokes list[tuple[float, float, float]]
     "active_fork": None,  # {"object_name": str, "proposal": OmniBrushForkProposal, "stroke_points_world": ..., "preview_objects": list[str], "snapshot": dict}
+    "last_cut": None,  # {"source_name": str, "created_objects": list[str], "cut_checkpoint_id": str}
     "last_op_ok": True,
     "last_op_reason": "",
     "last_checkpoint_id": None,
@@ -95,6 +103,9 @@ _OMNI_STATE: dict = {
     "async_queue": queue.Queue(),
     "cancel_flag": False,
 }
+
+_UNTITLED_SESSION_ID: str = uuid.uuid4().hex[:8]
+_LAST_UNTITLED_LEDGER_DIR: Path | None = None
 
 
 def _resolve_schema_path() -> Path:
@@ -184,13 +195,92 @@ def apply_atlas_theme() -> bool:
 
 
 def _project_ledger_dir() -> Path:
+    """Resolve per-file Verified Ledger directory (isolated per .blend file stem; migrates on first save)."""
+    global _LAST_UNTITLED_LEDGER_DIR
     env_dir = os.environ.get("ATLAS_LEDGER_DIR", "").strip()
     if env_dir:
         return Path(env_dir).resolve()
     fp = getattr(bpy.data, "filepath", "")
     if fp:
-        return Path(fp).resolve().parent / ".atlas_ledger"
-    return Path(bpy.app.tempdir or "/tmp") / "atlas_untitled_ledger"
+        p = Path(fp).resolve()
+        safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", p.stem).strip("._-") or "blend"
+        return p.parent / f".atlas_ledger_{safe_stem}"
+    d = Path(bpy.app.tempdir or "/tmp") / f"atlas_untitled_ledger_{_UNTITLED_SESSION_ID}"
+    _LAST_UNTITLED_LEDGER_DIR = d
+    return d
+
+
+@bpy.app.handlers.persistent
+def _on_save_post(_dummy=None) -> None:
+    """Migrate unsaved-session temp ledger into the newly saved .blend file's per-file ledger on first save."""
+    global _LAST_UNTITLED_LEDGER_DIR
+    if os.environ.get("ATLAS_LEDGER_DIR", "").strip():
+        return
+    fp = getattr(bpy.data, "filepath", "")
+    if not fp or _LAST_UNTITLED_LEDGER_DIR is None:
+        return
+    src = _LAST_UNTITLED_LEDGER_DIR
+    if not (src / "ledger.sqlite").is_file():
+        return
+    dest = _project_ledger_dir()
+    if dest == src:
+        return
+    if not (dest / "ledger.sqlite").is_file():
+        try:
+            shutil.copytree(src, dest, dirs_exist_ok=True)
+        except Exception as exc:
+            print(f"Atlas UI: failed migrating untitled ledger to {dest}: {exc}")
+            return
+    _LAST_UNTITLED_LEDGER_DIR = None
+
+
+@bpy.app.handlers.persistent
+def _sync_ledger_head_on_undo_redo(_dummy=None) -> None:
+    """Keep Verified Ledger head consistent with the active mesh after Blender Ctrl+Z / Ctrl+Shift+Z."""
+    ldir = _project_ledger_dir()
+    if not (ldir / "ledger.sqlite").is_file():
+        return
+    ctx = getattr(bpy, "context", None)
+    obj = getattr(ctx, "active_object", None) if ctx is not None else None
+    if obj is None or obj.type != "MESH":
+        obj = next((o for o in bpy.data.objects if o.type == "MESH" and o.get("atlas_object_uuid")), None)
+    if obj is None or obj.type != "MESH":
+        return
+    try:
+        cur_audit = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
+        cur_sha = str(cur_audit.get("geometry_sha256") or "")
+        cur_uid = str(obj.get("atlas_object_uuid") or "").strip()
+        if len(cur_sha) != 64:
+            return
+        with AtlasVerifiedLedger(ldir) as ledger:
+            head = ledger.get_head()
+            if head is not None and head.get("scene_sha256") == cur_sha:
+                return
+            candidates = []
+            for ck in ledger.list_checkpoints():
+                if ck.get("verification") not in ("verified", "unverified"):
+                    continue
+                if ck.get("scene_sha256") != cur_sha:
+                    continue
+                vr = ck.get("verification_report") or {}
+                c_uid = str(vr.get("object_uuid") or "").strip()
+                c_name = str(vr.get("object_name") or "").strip()
+                if cur_uid and c_uid and c_uid != cur_uid:
+                    continue
+                if not cur_uid and c_name and c_name != obj.name:
+                    continue
+                candidates.append(ck)
+            if candidates:
+                head_seq = int(head["sequence"]) if head is not None else 999999999
+                earlier = [c for c in candidates if int(c["sequence"]) < head_seq]
+                chosen = earlier[-1] if earlier else candidates[-1]
+                ledger.move_head(chosen["id"])
+                _OMNI_STATE["last_checkpoint_id"] = chosen["id"]
+                _OMNI_STATE["mode"] = "idle"
+                _OMNI_STATE["active_fork"] = None
+                _OMNI_STATE["last_cut"] = None
+    except Exception:
+        pass
 
 
 def _project_uuid() -> str:
@@ -354,7 +444,7 @@ def _execute_local_prompt(prompt: str, context) -> tuple[bool, str]:
         bpy.ops.atlas.audit_mesh()
         return True, _OMNI_STATE.get("last_op_reason") or "audited active mesh"
     if low in ("/repair", "repair", "fix mesh", "make manifold"):
-        bpy.ops.atlas.repair_mesh()
+        bpy.ops.atlas.repair_mesh("EXEC_DEFAULT", True)
         return True, _OMNI_STATE.get("last_op_reason") or "repaired mesh"
     if low == "/keep" or low.startswith("/keep ") or low == "keep":
         arg = text[5:].strip().upper() if low.startswith("/keep") else ""
@@ -364,14 +454,14 @@ def _execute_local_prompt(prompt: str, context) -> tuple[bool, str]:
             _OMNI_STATE["last_op_reason"] = f"Invalid /keep slot {arg!r} (expected A, B, or C)"
             return True, _OMNI_STATE["last_op_reason"]
         slot = arg if arg in ("A", "B", "C") else "A"
-        bpy.ops.atlas.proposal_keep(slot=slot)
+        bpy.ops.atlas.proposal_keep("EXEC_DEFAULT", True, slot=slot)
         return True, _OMNI_STATE.get("last_op_reason") or f"kept proposal ({slot})"
     if low in ("/discard", "discard"):
-        bpy.ops.atlas.proposal_discard()
+        bpy.ops.atlas.proposal_discard("EXEC_DEFAULT", True)
         return True, _OMNI_STATE.get("last_op_reason") or "discarded proposal"
     if low == "/rollback" or low.startswith("/rollback "):
         ckpt_arg = text[9:].strip() if len(text) > 9 else ""
-        bpy.ops.atlas.ledger_rollback(checkpoint_id=ckpt_arg)
+        bpy.ops.atlas.ledger_rollback("EXEC_DEFAULT", True, checkpoint_id=ckpt_arg)
         return True, _OMNI_STATE.get("last_op_reason") or f"rollback {ckpt_arg or 'previous'}"
     if low == "/fork" or low.startswith("/fork "):
         fork_prompt = text[5:].strip() or "make it feel ornate yet battle worn"
@@ -379,7 +469,7 @@ def _execute_local_prompt(prompt: str, context) -> tuple[bool, str]:
         return True, _OMNI_STATE.get("last_op_reason") or f"forked 3 candidates: {fork_prompt[:32]}"
     if low == "/blend" or low.startswith("/blend "):
         blend_prompt = text[6:].strip()
-        bpy.ops.atlas.omni_blend(prompt=blend_prompt)
+        bpy.ops.atlas.omni_blend("EXEC_DEFAULT", True, prompt=blend_prompt)
         return True, _OMNI_STATE.get("last_op_reason") or "blended fork A+B"
     if low in ("/freecam", "free camera", "free cam", "meshmixer camera", "toggle free camera"):
         bpy.ops.atlas.free_camera_toggle()
@@ -405,7 +495,7 @@ def _execute_local_prompt(prompt: str, context) -> tuple[bool, str]:
         bpy.ops.atlas.meshmixer_mouse_toggle(action="DISABLE")
         return True, "meshmixer mouse off (blender keymap restored)"
     if any(low == p or low.startswith(p + " ") for p in ("/brush", "/hollow", "/cut", "/heal", "/inspect", "/stamp", "/diag", "/alpha", "/trellis")):
-        bpy.ops.atlas.omni_brush_run(prompt=text)
+        bpy.ops.atlas.omni_brush_run("EXEC_DEFAULT", True, prompt=text)
         return True, _OMNI_STATE.get("last_op_reason") or f"omni-brush: {text[:42]}"
 
     # Quick local studio adjustments for immediate feedback when ingine-serve is offline
@@ -431,6 +521,7 @@ def _execute_local_prompt(prompt: str, context) -> tuple[bool, str]:
 def _submit_omni_prompt(prompt: str, context) -> None:
     """Route a prompt through instant local commands or background ingine-serve IPC."""
     text = prompt.strip()
+    _OMNI_STATE["draft"] = ""
     if not text:
         _OMNI_STATE["mode"] = "idle"
         return
@@ -453,6 +544,7 @@ def _submit_omni_prompt(prompt: str, context) -> None:
 
     # Non-blocking background call to out-of-process ingine-serve (127.0.0.1:8003)
     _OMNI_STATE["mode"] = "working"
+    _OMNI_STATE["working_label"] = text
     _OMNI_STATE["error_msg"] = ""
     _OMNI_STATE["cancel_flag"] = False
     proj_id = _project_uuid()
@@ -494,9 +586,10 @@ def _drain_async_queue() -> float | None:
         except queue.Empty:
             break
         changed = True
+        _OMNI_STATE["draft"] = ""
+        _OMNI_STATE["working_label"] = ""
         if kind == "done":
             _OMNI_STATE["mode"] = "idle"
-            _OMNI_STATE["draft"] = ""
             _OMNI_STATE["receipt"] = {
                 "seq": len(_ledger_checkpoints_for_hud(limit=999)) + 1,
                 "label": payload,
@@ -505,7 +598,14 @@ def _drain_async_queue() -> float | None:
             }
         else:
             _OMNI_STATE["mode"] = "failed"
+            _OMNI_STATE["last_op_ok"] = False
             _OMNI_STATE["error_msg"] = payload
+            _OMNI_STATE["receipt"] = {
+                "seq": len(_ledger_checkpoints_for_hud(limit=999)),
+                "label": payload[:72],
+                "state": "failed",
+                "until": time.monotonic() + 2.6,
+            }
     rec = _OMNI_STATE.get("receipt")
     if rec and time.monotonic() > rec["until"]:
         _OMNI_STATE["receipt"] = None
@@ -710,7 +810,7 @@ def _draw_hud() -> None:
         label = _OMNI_STATE["draft"] or "listening..."
         draw_text(tx, ty, label, fsize, _col(C["state"]["listening"]))
     elif st == "working":
-        draw_text(tx, ty, f"working: {_OMNI_STATE['draft']}", fsize, _col(C["state"]["active"]))
+        draw_text(tx, ty, f"working: {_OMNI_STATE.get('working_label') or _OMNI_STATE['draft']}", fsize, _col(C["state"]["active"]))
     elif st == "failed" and _OMNI_STATE["error_msg"]:
         draw_text(tx, ty, _OMNI_STATE["error_msg"][:72], T["sm"] * k, _col(C["state"]["error"]))
     elif _OMNI_STATE["draft"] or st == "focused":
@@ -827,7 +927,11 @@ def _ensure_free_camera_hotkeys() -> None:
 @bpy.app.handlers.persistent
 def _on_post_startup_or_load(_dummy=None) -> None:
     """Runs after bl_ui and keyconfigs finish initializing in both GUI and --background startup."""
-    global _FREE_CAM_BOOTSTRAPPED
+    global _FREE_CAM_BOOTSTRAPPED, _UNTITLED_SESSION_ID, _LAST_UNTITLED_LEDGER_DIR
+    _UNTITLED_SESSION_ID = uuid.uuid4().hex[:8]
+    _LAST_UNTITLED_LEDGER_DIR = None
+    _OMNI_STATE["active_fork"] = None
+    _OMNI_STATE["last_cut"] = None
     _ensure_topbar_hook()
     _ensure_free_camera_hotkeys()
     if not _FREE_CAM_BOOTSTRAPPED:
@@ -955,6 +1059,8 @@ class ATLAS_OT_omni_focus(bpy.types.Operator):
     def invoke(self, context, event):
         if not getattr(context.window_manager, "atlas_creative", False):
             return {"PASS_THROUGH"}
+        if _OMNI_STATE.get("mode") == "failed":
+            _OMNI_STATE["draft"] = ""
         _OMNI_STATE["mode"] = "focused"
         _OMNI_STATE["error_msg"] = ""
         context.window_manager.modal_handler_add(self)
@@ -1086,10 +1192,11 @@ class ATLAS_OT_audit_mesh(bpy.types.Operator):
 
 
 class ATLAS_OT_repair_mesh(bpy.types.Operator):
-    """Run deterministic manifold repair and commit monotonically to the Verified Ledger (rolls back on failure)."""
+    """Run deterministic manifold repair and commit monotonically to the Verified Ledger (wall>=1.2mm, lossless rollback)."""
 
     bl_idname = "atlas.repair_mesh"
     bl_label = "Atlas: Monotonic Mesh Repair"
+    bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
         obj = context.active_object
@@ -1099,35 +1206,53 @@ class ATLAS_OT_repair_mesh(bpy.types.Operator):
             self.report({"WARNING"}, _OMNI_STATE["last_op_reason"])
             return {"CANCELLED"}
         pre_snap = _snapshot_mesh(obj)
+        backup = _clone_mesh_backup(obj)
         before_report = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
-        repair_bmesh_object(obj)
+        rep_stats = repair_bmesh_object(obj)
         report = audit_bmesh_object(obj, min_wall_threshold_mm=HARD_MIN_WALL_FLOOR_MM)
-        with AtlasVerifiedLedger(_project_ledger_dir()) as ledger:
-            outcome = ledger.propose_and_commit_monotonic(
-                label=f"repair {obj.name}",
-                scene_sha256=report["geometry_sha256"],
-                source_channel="repair",
-                audit_report=report,
-                require_manifold=True,
-                require_watertight=True,
-                blend_path=getattr(bpy.data, "filepath", None) or None,
-            )
-            if outcome.accepted:
-                _save_full_snapshot_to_ledger(ledger, outcome.checkpoint["id"], _snapshot_mesh(obj), report["geometry_sha256"])
-        if not outcome.accepted:
-            _restore_mesh(obj, pre_snap)
-            obj["atlas_last_audit_json"] = json.dumps(before_report, sort_keys=True)
+
+        # Refuse verified receipt when 0 defects were actually repaired (mesh untouched, 0 checkpoints!)
+        if not bool(rep_stats.get("changed", False)) and report.get("geometry_sha256") == before_report.get("geometry_sha256"):
+            _restore_mesh_backup(obj, backup)
             _OMNI_STATE["last_op_ok"] = False
             _OMNI_STATE["mode"] = "failed"
-            _OMNI_STATE["last_op_reason"] = f"Repair rolled back ({outcome.checkpoint['id']}: {outcome.reason})"
+            _OMNI_STATE["last_op_reason"] = "No repairs performed (0 changes; no ledger checkpoint written)"
             self.report({"WARNING"}, _OMNI_STATE["last_op_reason"])
             _tag_all_redraws()
             return {"CANCELLED"}
+
+        with AtlasVerifiedLedger(_project_ledger_dir()) as ledger:
+            ok, ckpt_id, reason = _commit_surgery_ledger(
+                ledger,
+                label=f"repair {obj.name}",
+                before_audit=before_report,
+                after_audit=report,
+                require_manifold=True,
+                require_watertight=True,
+                min_wall_floor_mm=HARD_MIN_WALL_FLOOR_MM,
+                obj=obj,
+                pre_snapshot=pre_snap,
+                pre_backup=backup,
+                metrics=rep_stats,
+                source_channel="repair",
+            )
+        if not ok:
+            _restore_mesh_backup(obj, backup)
+            obj["atlas_last_audit_json"] = json.dumps(before_report, sort_keys=True)
+            _OMNI_STATE["last_op_ok"] = False
+            _OMNI_STATE["mode"] = "failed"
+            _OMNI_STATE["last_op_reason"] = f"Repair rolled back ({ckpt_id}: {reason})"
+            self.report({"WARNING"}, _OMNI_STATE["last_op_reason"])
+            _tag_all_redraws()
+            return {"CANCELLED"}
+        _discard_mesh_backup(backup)
         obj["atlas_last_audit_json"] = json.dumps(report, sort_keys=True)
+        obj["atlas_proposal_state"] = "proposing"
+        _OMNI_STATE["mode"] = "proposing"
         _OMNI_STATE["last_op_ok"] = True
-        _OMNI_STATE["last_checkpoint_id"] = outcome.checkpoint["id"]
-        _OMNI_STATE["last_op_reason"] = f"Repaired {obj.name} ({outcome.checkpoint['id']})"
-        self.report({"INFO"}, f"Ledger {outcome.checkpoint['id']}: {outcome.reason}")
+        _OMNI_STATE["last_checkpoint_id"] = ckpt_id
+        _OMNI_STATE["last_op_reason"] = f"Repaired {obj.name} ({ckpt_id})"
+        self.report({"INFO"}, f"Ledger {ckpt_id}: {reason}")
         _tag_all_redraws()
         return {"FINISHED"}
 
@@ -1152,6 +1277,7 @@ class ATLAS_OT_omni_brush_run(bpy.types.Operator):
 
     bl_idname = "atlas.omni_brush_run"
     bl_label = "Atlas: Run Omni-Brush Surgery"
+    bl_options = {"REGISTER", "UNDO"}
 
     prompt: bpy.props.StringProperty(name="Omni-Brush Prompt", default="inspector auto-repair")
 
@@ -1214,24 +1340,41 @@ class ATLAS_OT_omni_brush_run(bpy.types.Operator):
                 res = brush_inspector_auto_repair(obj, min_wall_floor_mm=prog.min_wall_floor_mm, ledger=ledger)
             elif prog.brush_kind == "sculpt_alpha":
                 photo_p: Path | None = None
-                if prog.alpha_photo_path:
-                    photo_p = Path(prog.alpha_photo_path).expanduser()
-                    if not photo_p.is_file():
+                if prog.alpha_photo_requested or prog.alpha_photo_path:
+                    raw_pp = prog.alpha_photo_path.strip()
+                    if not raw_pp:
                         _OMNI_STATE["last_op_ok"] = False
                         _OMNI_STATE["mode"] = "failed"
-                        _OMNI_STATE["last_op_reason"] = f"Alpha photo file not found: {prog.alpha_photo_path}"
+                        _OMNI_STATE["last_op_reason"] = "Alpha photo path missing after 'from photo'"
                         self.report({"WARNING"}, _OMNI_STATE["last_op_reason"])
                         _tag_all_redraws()
                         return {"CANCELLED"}
-                # Synthesize/convert alpha without premature ledger write so zero-move calls write 0 checkpoints
+                    cand_p = Path(raw_pp).expanduser()
+                    if not cand_p.is_file() and not cand_p.is_absolute():
+                        blend_fp = getattr(bpy.data, "filepath", "")
+                        if blend_fp:
+                            alt_p = Path(blend_fp).resolve().parent / cand_p
+                            if alt_p.is_file():
+                                cand_p = alt_p
+                    if not cand_p.is_file():
+                        _OMNI_STATE["last_op_ok"] = False
+                        _OMNI_STATE["mode"] = "failed"
+                        _OMNI_STATE["last_op_reason"] = f"Alpha photo file not found: {raw_pp}"
+                        self.report({"WARNING"}, _OMNI_STATE["last_op_reason"])
+                        _tag_all_redraws()
+                        return {"CANCELLED"}
+                    photo_p = cand_p
+                # Wire neural loopback IPC route when ATLAS_INGINE_URL is explicitly configured; offline otherwise
+                ingine_url = os.environ.get("ATLAS_INGINE_URL", "").strip()
+                alpha_client = AtlasIngineClient(base_url=ingine_url, project_uuid=_project_uuid(), timeout_s=8.0) if ingine_url else None
                 alpha, _prov = synthesize_or_convert_sculpt_alpha(
                     prompt=prog.alpha_prompt or prog.raw_prompt,
                     alpha_library_dir=_project_alpha_library_dir(),
                     mode=prog.alpha_mode,
                     midlevel=prog.alpha_midlevel,
                     photo_path=photo_p,
-                    client=None,
-                    prefer_neural_ipc=False,
+                    client=alpha_client,
+                    prefer_neural_ipc=bool(alpha_client is not None),
                     size=128,
                     ledger=None,
                 )
@@ -1298,9 +1441,21 @@ class ATLAS_OT_omni_brush_run(bpy.types.Operator):
         _OMNI_STATE["last_op_ok"] = bool(res.ok)
         _OMNI_STATE["last_checkpoint_id"] = res.checkpoint_id
         if res.ok:
+            if prog.brush_kind == "keyed_cut_peg" and res.created_objects:
+                _OMNI_STATE["last_cut"] = {
+                    "source_name": obj.name,
+                    "created_objects": list(res.created_objects),
+                    "cut_checkpoint_id": res.checkpoint_id,
+                }
+            else:
+                _OMNI_STATE["last_cut"] = None
             _OMNI_STATE["mode"] = "idle" if res.proposal_state == "no_op" else "proposing"
             ckpt_suffix = f" ({res.checkpoint_id})" if res.checkpoint_id else ""
-            _OMNI_STATE["last_op_reason"] = f"Omni-Brush {prog.brush_kind} ({aim_source}): {res.reason}{ckpt_suffix}"
+            if prog.brush_kind == "masked_trellis_weld":
+                # Keep '(dry-run)' near start so 72-char HUD receipt never clips it
+                _OMNI_STATE["last_op_reason"] = f"{res.reason}{ckpt_suffix}"
+            else:
+                _OMNI_STATE["last_op_reason"] = f"Omni-Brush {prog.brush_kind} ({aim_source}): {res.reason}{ckpt_suffix}"
             self.report({"INFO"}, _OMNI_STATE["last_op_reason"])
             _tag_all_redraws()
             return {"FINISHED"}
@@ -1399,6 +1554,7 @@ class ATLAS_OT_omni_blend(bpy.types.Operator):
 
     bl_idname = "atlas.omni_blend"
     bl_label = "Atlas: Blend Fork A+B"
+    bl_options = {"REGISTER", "UNDO"}
 
     prompt: bpy.props.StringProperty(name="Blend Prompt", default="")
 
@@ -1450,6 +1606,7 @@ class ATLAS_OT_ledger_rollback(bpy.types.Operator):
 
     bl_idname = "atlas.ledger_rollback"
     bl_label = "Atlas: Rollback Mesh to Verified Ledger Checkpoint"
+    bl_options = {"REGISTER", "UNDO"}
 
     checkpoint_id: bpy.props.StringProperty(name="Checkpoint ID", default="")
 
@@ -1461,6 +1618,7 @@ class ATLAS_OT_ledger_rollback(bpy.types.Operator):
             return {"CANCELLED"}
         _cleanup_active_fork_previews()
         _OMNI_STATE["active_fork"] = None
+        _OMNI_STATE["last_cut"] = None
         with AtlasVerifiedLedger(_project_ledger_dir()) as ledger:
             res = restore_mesh_from_checkpoint(obj, ledger, self.checkpoint_id or None)
         _OMNI_STATE["last_op_ok"] = bool(res.ok)
@@ -1477,6 +1635,7 @@ class ATLAS_OT_proposal_keep(bpy.types.Operator):
 
     bl_idname = "atlas.proposal_keep"
     bl_label = "Atlas: Keep Proposal"
+    bl_options = {"REGISTER", "UNDO"}
 
     slot: bpy.props.StringProperty(name="Fork Slot", default="A")
 
@@ -1516,6 +1675,28 @@ class ATLAS_OT_proposal_keep(bpy.types.Operator):
                 _OMNI_STATE["mode"] = "idle" if ok_flag else "failed"
                 _tag_all_redraws()
                 return {"FINISHED"} if ok_flag else {"CANCELLED"}
+
+        # Non-fork /keep MUST refuse when nothing is proposing (no verified receipt for nothing!)
+        is_proposing = (
+            _OMNI_STATE.get("mode") == "proposing"
+            or _OMNI_STATE.get("last_cut") is not None
+            or (obj is not None and obj.get("atlas_proposal_state") == "proposing")
+        )
+        if not is_proposing:
+            _OMNI_STATE["last_op_ok"] = False
+            _OMNI_STATE["mode"] = "failed"
+            _OMNI_STATE["last_op_reason"] = "Nothing proposing to keep (run a brush, surgery, or /fork first)"
+            self.report({"WARNING"}, _OMNI_STATE["last_op_reason"])
+            _tag_all_redraws()
+            return {"CANCELLED"}
+
+        lc = _OMNI_STATE.get("last_cut")
+        if lc is not None:
+            for cname in lc.get("created_objects") or []:
+                co = bpy.data.objects.get(cname)
+                if co is not None:
+                    co["atlas_proposal_state"] = "accepted"
+            _OMNI_STATE["last_cut"] = None
         if obj is not None:
             obj["atlas_proposal_state"] = "accepted"
         _OMNI_STATE["last_op_ok"] = True
@@ -1526,10 +1707,11 @@ class ATLAS_OT_proposal_keep(bpy.types.Operator):
 
 
 class ATLAS_OT_proposal_discard(bpy.types.Operator):
-    """Discard an active unkept fork or proposal (refuses to undo already-kept work; use /rollback for kept work)."""
+    """Discard an active unkept fork, keyed cut, or proposal (refuses to undo already-kept work; use /rollback for kept work)."""
 
     bl_idname = "atlas.proposal_discard"
     bl_label = "Atlas: Discard Proposal"
+    bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
         obj = context.active_object
@@ -1539,20 +1721,51 @@ class ATLAS_OT_proposal_discard(bpy.types.Operator):
             _cleanup_active_fork_previews()
             _OMNI_STATE["active_fork"] = None
             if target is not None and target.type == "MESH":
-                with AtlasVerifiedLedger(_project_ledger_dir()) as ledger:
-                    res = apply_fork_selection(
-                        target,
-                        af["proposal"],
-                        action="discard",
-                        stroke_points_world=af["stroke_points_world"],
-                        alpha_library_dir=_project_alpha_library_dir(),
-                        ledger=ledger,
-                    )
+                res = apply_fork_selection(
+                    target,
+                    af["proposal"],
+                    action="discard",
+                    stroke_points_world=af["stroke_points_world"],
+                    alpha_library_dir=_project_alpha_library_dir(),
+                    ledger=None,
+                )
                 _OMNI_STATE["last_op_ok"] = bool(res.get("ok", False))
                 _OMNI_STATE["last_op_reason"] = "discarded fork candidates (original mesh untouched)"
                 _OMNI_STATE["mode"] = "idle"
                 _tag_all_redraws()
                 return {"FINISHED"}
+
+        # Discard an unkept /cut cleanly: remove created halves, re-activate source object, move ledger head to parent
+        lc = _OMNI_STATE.get("last_cut")
+        if lc is not None:
+            src_name = str(lc.get("source_name") or "")
+            src_obj = bpy.data.objects.get(src_name) or obj
+            for cname in list(lc.get("created_objects") or []):
+                if cname != src_name:
+                    co = bpy.data.objects.get(cname)
+                    if co is not None:
+                        cm = co.data if co.type == "MESH" else None
+                        bpy.data.objects.remove(co, do_unlink=True)
+                        if cm is not None and cm.users == 0:
+                            bpy.data.meshes.remove(cm, do_unlink=True)
+            _OMNI_STATE["last_cut"] = None
+            if src_obj is not None and src_obj.type == "MESH":
+                try:
+                    bpy.ops.object.select_all(action="DESELECT")
+                    src_obj.select_set(True)
+                    context.view_layer.objects.active = src_obj
+                except Exception:
+                    pass
+                with AtlasVerifiedLedger(_project_ledger_dir()) as ledger:
+                    rb = restore_mesh_from_checkpoint(src_obj, ledger, None)
+                src_obj["atlas_proposal_state"] = "rolled_back"
+                _OMNI_STATE["last_op_ok"] = True
+                _OMNI_STATE["last_checkpoint_id"] = rb.checkpoint_id
+                _OMNI_STATE["last_op_reason"] = "discarded keyed cut halves (source restored)"
+                _OMNI_STATE["mode"] = "idle"
+                _tag_all_redraws()
+                return {"FINISHED"}
+
         # Non-fork discard ONLY acts on an active unkept proposal; NEVER silently undo already-kept work!
         is_proposing = (
             _OMNI_STATE.get("mode") == "proposing"
@@ -1814,6 +2027,11 @@ def register() -> None:
     for hlist in (bpy.app.handlers.load_post, bpy.app.handlers.load_factory_startup_post):
         if _on_post_startup_or_load not in hlist:
             hlist.append(_on_post_startup_or_load)
+    if _on_save_post not in bpy.app.handlers.save_post:
+        bpy.app.handlers.save_post.append(_on_save_post)
+    for ulist in (bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):
+        if _sync_ledger_head_on_undo_redo not in ulist:
+            ulist.append(_sync_ledger_head_on_undo_redo)
 
     wm = getattr(bpy.context, "window_manager", None)
     kc = wm.keyconfigs.addon if wm and wm.keyconfigs else None
@@ -1845,6 +2063,11 @@ def unregister() -> None:
     for hlist in (bpy.app.handlers.load_post, bpy.app.handlers.load_factory_startup_post):
         while _on_post_startup_or_load in hlist:
             hlist.remove(_on_post_startup_or_load)
+    while _on_save_post in bpy.app.handlers.save_post:
+        bpy.app.handlers.save_post.remove(_on_save_post)
+    for ulist in (bpy.app.handlers.undo_post, bpy.app.handlers.redo_post):
+        while _sync_ledger_head_on_undo_redo in ulist:
+            ulist.remove(_sync_ledger_head_on_undo_redo)
     if _TOPBAR_HOOKED and hasattr(bpy.types, "TOPBAR_HT_upper_bar"):
         try:
             bpy.types.TOPBAR_HT_upper_bar.remove(_draw_topbar_just_create)

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Turnkey Linux x64 Release Bundler for Atlas Forge (Built on Blender 5.2.5 LTS).
 
 Produces a self-contained, relocatable, trademark- and GPLv3-compliant release directory and
 compressed archive containing:
-  - app/                  Relocatable Atlas Forge 5.2.5 LTS binary + runtime + atlas_omni (ZERO Blender logos)
+  - app/                  Relocatable Atlas Forge 5.2.5 LTS binary + runtime + atlas_omni (upstream brand icons stripped)
   - bin/atlas-forge       Turnkey launcher wrapper
   - bin/atlas-forge-verify Post-install offline self-verifier (BMesh audit, Verified Ledger, Pro Packs, MIT wall)
   - branding/             Original Atlas Forge SVG icon & .desktop template
@@ -104,10 +104,14 @@ def _sync_atlas_omni_into_app(app_dir: Path) -> None:
         s = src_pkg / fname
         if s.is_file():
             shutil.copy2(s, dst / fname)
-    # Also sync the startup package __init__.py directly from the Blender fork
+    # Also sync the startup package __init__.py and UI schema directly from the repo
     fork_init = ROOT / "scripts/startup/atlas_omni/__init__.py"
     if fork_init.is_file():
         shutil.copy2(fork_init, dst / "__init__.py")
+    schema_src = ROOT / "scripts/startup/atlas_omni/data/atlas_ui_schema.json"
+    if schema_src.is_file():
+        (dst / "data").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(schema_src, dst / "data/atlas_ui_schema.json")
     # Remove any stale __pycache__ to keep bundle clean & reproducible
     for pc in app_dir.rglob("__pycache__"):
         if pc.is_dir():
@@ -121,8 +125,8 @@ def _write_scripts(bundle_dir: Path, starter_zip_name: str) -> None:
     launcher = bin_dir / "atlas-forge"
     launcher.write_text(
         """#!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-2.0-or-later
-# Atlas Forge 5.2.5 LTS launcher (Built on Blender 5.2.5 LTS, GPLv3. Not an official Blender Foundation release.)
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Atlas Forge 5.2.5 LTS launcher (Built on Blender 5.2.5 LTS, GPL-3.0-or-later. Not an official Blender Foundation release.)
 set -euo pipefail
 
 SELF_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -145,7 +149,7 @@ exec "${ROOT_DIR}/app/blender" "$@"
     verify_sh = bin_dir / "atlas-forge-verify"
     verify_sh.write_text(
         """#!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Offline turnkey self-verification for an installed Atlas Forge 5.2.5 LTS bundle.
 set -euo pipefail
 
@@ -234,7 +238,7 @@ print("ATLAS_FORGE_VERIFY_PASS:", json.dumps({
     install_sh = bundle_dir / "install.sh"
     install_sh.write_text(
         f"""#!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Zero-root 1-command turnkey installer for Atlas Forge 5.2.5 LTS.
 set -euo pipefail
 
@@ -322,7 +326,7 @@ echo "[atlas-forge] Installation complete. Launch with: ${{BIN_DIR}}/atlas-forge
     uninstall_sh = bundle_dir / "uninstall.sh"
     uninstall_sh.write_text(
         """#!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
 PREFIX="${1:-${HOME}/.local/opt/atlas-forge}"
@@ -339,7 +343,59 @@ echo "[atlas-forge] Uninstalled from ${PREFIX} (user packs in ~/.local/share/atl
     _chmod_exec(uninstall_sh)
 
 
-def _write_branding_and_legal(bundle_dir: Path, fork_commit: str, patch_sha: str) -> None:
+def render_trademark_notice() -> str:
+    return f"""{PUBLIC_PRODUCT_NAME} {VERSION} LTS — Trademark & Attribution Notice
+===================================================================
+
+{ATTRIBUTION_LINE}
+
+1. Independent Atlas Product Mark
+   "Atlas Forge" and "Atlas Creative Suite" are independent names for Atlas Creative Lab's
+   distribution. "Blender" and the Blender logo are registered trademarks of the Blender
+   Foundation. No Blender Foundation logo is used as the Atlas Forge product icon, desktop
+   launcher, or application top-bar menu (app/blender.svg, app/blender-symbolic.svg, and
+   app/blender.desktop are stripped from the release bundle). Upstream Blender splash and
+   About dialog artwork remain compiled inside the app/blender binary (with the splash
+   screen disabled at startup by atlas_omni).
+
+2. Four-Way License Isolation
+   - Atlas Forge core application (app/, bin/, source/): GPL-3.0-or-later.
+   - TRELLIS.2-4B out-of-process worker (workers/trellis_mit/): MIT License, invoked
+     strictly across a localhost HTTP/JSON process boundary with zero GPL code imports.
+   - Open Starter Pack (packs/*.atlaspack.zip): CC0-1.0 pure declarative data/media assets
+     (zero executable code; enforced by pro_packs.py data-only firewall).
+   - Sibling integrations (Godot by Atlas [MIT], DragonFruit by Atlas [AGPL-3.0],
+     atlas-ingine [Apache-2.0]) operate strictly out-of-process over documented localhost
+     contracts (contracts/).
+"""
+
+
+def render_gpl3_source_offer(patch_sha: str) -> str:
+    return f"""{PUBLIC_PRODUCT_NAME} {VERSION} LTS — GPL-3.0-or-later Corresponding Source Offer
+===================================================================================
+
+This distribution includes a modified build of Blender {VERSION} LTS licensed under the
+GNU General Public License v3.0 or later (full license texts in app/license/).
+
+Exact Corresponding Source Reproduction:
+  1. Upstream Blender repository : https://projects.blender.org/blender/blender.git
+  2. Pinned upstream tag         : {UPSTREAM_TAG}
+  3. Pinned upstream commit      : {UPSTREAM_COMMIT}
+  4. Pinned Linux x64 libs commit: {UPSTREAM_LIBS_COMMIT} (tag {UPSTREAM_TAG})
+  5. Bundled complete diff patch : source/atlas-forge-{VERSION}-upstream-diff.patch
+     SHA-256                     : {patch_sha}
+
+Applying source/atlas-forge-{VERSION}-upstream-diff.patch onto upstream Blender commit
+{UPSTREAM_COMMIT} reproduces 100% of the C++, Python, startup template, and theme source
+code compiled into app/blender.
+
+Written Offer (GPLv3 Section 6(b)):
+Atlas Creative Lab will provide the complete machine-readable corresponding source code
+for this binary distribution for at least three years following distribution.
+"""
+
+
+def _write_branding_and_legal(bundle_dir: Path, patch_sha: str, *, sync_repo_root: bool = False) -> None:
     bdir = bundle_dir / "branding"
     bdir.mkdir(parents=True, exist_ok=True)
     (bdir / "atlas-forge.svg").write_text(ATLAS_FORGE_SVG, encoding="utf-8")
@@ -359,57 +415,13 @@ StartupWMClass=AtlasForge
         encoding="utf-8",
     )
 
-    (bundle_dir / "TRADEMARK_NOTICE.txt").write_text(
-        f"""{PUBLIC_PRODUCT_NAME} {VERSION} LTS — Trademark & Attribution Notice
-===================================================================
-
-{ATTRIBUTION_LINE}
-
-1. Independent Atlas Product Mark
-   "Atlas Forge" and "Atlas Creative Suite" are independent names for Atlas Creative Lab's
-   distribution. "Blender" and the Blender logo are registered trademarks of the Blender
-   Foundation. Zero Blender Foundation logos or official Blender launcher branding are
-   included in this release package.
-
-2. Four-Way License Isolation
-   - Atlas Forge core application (app/, bin/, source/): GPL-3.0-or-later.
-   - TRELLIS.2-4B out-of-process worker (workers/trellis_mit/): MIT License, invoked
-     strictly across a localhost HTTP/JSON process boundary with zero GPL code imports.
-   - Open Starter Pack (packs/*.atlaspack.zip): CC0-1.0 pure declarative data/media assets
-     (zero executable code; enforced by pro_packs.py data-only firewall).
-   - Sibling integrations (Godot by Atlas [MIT], DragonFruit by Atlas [AGPL-3.0],
-     atlas-ingine [Apache-2.0]) operate strictly out-of-process over documented localhost
-     contracts (contracts/).
-""",
-        encoding="utf-8",
-    )
-
-    (bundle_dir / "GPL3_SOURCE_OFFER.txt").write_text(
-        f"""{PUBLIC_PRODUCT_NAME} {VERSION} LTS — GPL-3.0-or-later Corresponding Source Offer
-===================================================================================
-
-This distribution includes a modified build of Blender {VERSION} LTS licensed under the
-GNU General Public License v3.0 or later (full license texts in app/license/).
-
-Exact Corresponding Source Reproduction:
-  1. Upstream Blender repository : https://projects.blender.org/blender/blender.git
-  2. Pinned upstream tag         : {UPSTREAM_TAG}
-  3. Pinned upstream commit      : {UPSTREAM_COMMIT}
-  4. Pinned Linux x64 libs commit: {UPSTREAM_LIBS_COMMIT} (tag {UPSTREAM_TAG})
-  5. Atlas fork HEAD commit      : {fork_commit}
-  6. Bundled complete diff patch : source/atlas-forge-{VERSION}-upstream-diff.patch
-     SHA-256                     : {patch_sha}
-
-Applying source/atlas-forge-{VERSION}-upstream-diff.patch onto upstream Blender commit
-{UPSTREAM_COMMIT} reproduces 100% of the C++, Python, startup template, and theme source
-code compiled into app/blender.
-
-Written Offer (GPLv3 Section 6(b)):
-Atlas Creative Lab will provide the complete machine-readable corresponding source code
-for this binary distribution for at least three years following distribution.
-""",
-        encoding="utf-8",
-    )
+    tm_text = render_trademark_notice()
+    gpl_text = render_gpl3_source_offer(patch_sha)
+    (bundle_dir / "TRADEMARK_NOTICE.txt").write_text(tm_text, encoding="utf-8")
+    (bundle_dir / "GPL3_SOURCE_OFFER.txt").write_text(gpl_text, encoding="utf-8")
+    if sync_repo_root:
+        (ROOT / "TRADEMARK_NOTICE.txt").write_text(tm_text, encoding="utf-8")
+        (ROOT / "GPL3_SOURCE_OFFER.txt").write_text(gpl_text, encoding="utf-8")
 
     (bundle_dir / "README_RELEASE.md").write_text(
         f"""# {PUBLIC_PRODUCT_NAME} {VERSION} LTS (Linux x64 Turnkey Bundle)
@@ -506,43 +518,37 @@ def build_release(
     for cfile in sorted((ROOT / "contracts").glob("*.json")):
         shutil.copy2(cfile, contracts_dst / cfile.name)
 
-    # 5. Generate exact GPL-3.0 corresponding source patch over pinned upstream v5.2.5
+    # 5. Copy/generate exact GPL-3.0 corresponding source patch over pinned upstream v5.2.5 (no stale fork commit!)
     blender_repo = Path(os.environ.get("ATLAS_BLENDER_REPO", str(ROOT / "blender")))
     src_dst = stage_dir / "source"
     src_dst.mkdir(parents=True, exist_ok=True)
     patch_path = src_dst / f"{PUBLIC_SLUG}-{VERSION}-upstream-diff.patch"
     if (blender_repo / ".git").exists():
-        fork_commit = _git_output(blender_repo, ["rev-parse", "HEAD"])
         diff_proc = subprocess.run(["git", "-C", str(blender_repo), "diff", "--binary", f"{UPSTREAM_COMMIT}..HEAD"], capture_output=True, check=True)
         patch_path.write_bytes(diff_proc.stdout)
     else:
-        fork_commit = _git_output(ROOT, ["rev-parse", "HEAD"]) if (ROOT / ".git").exists() else "staging"
         shutil.copy2(ROOT / "source" / patch_path.name, patch_path)
     patch_sha = sha256_file(patch_path)
-    (src_dst / "UPSTREAM_PIN.json").write_text(
-        json.dumps(
-            {
-                "product": PUBLIC_PRODUCT_NAME,
-                "version": VERSION,
-                "upstream_repo": "https://projects.blender.org/blender/blender.git",
-                "upstream_tag": UPSTREAM_TAG,
-                "upstream_commit": UPSTREAM_COMMIT,
-                "upstream_libs_commit": UPSTREAM_LIBS_COMMIT,
-                "atlas_fork_commit": fork_commit,
-                "diff_patch_file": patch_path.name,
-                "diff_patch_sha256": patch_sha,
-                "diff_patch_bytes": int(patch_path.stat().st_size),
-                "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            },
-            indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+    pin_payload = {
+        "product": PUBLIC_PRODUCT_NAME,
+        "version": VERSION,
+        "upstream_repo": "https://projects.blender.org/blender/blender.git",
+        "upstream_tag": UPSTREAM_TAG,
+        "upstream_commit": UPSTREAM_COMMIT,
+        "upstream_libs_commit": UPSTREAM_LIBS_COMMIT,
+        "diff_patch_file": patch_path.name,
+        "diff_patch_sha256": patch_sha,
+        "diff_patch_bytes": int(patch_path.stat().st_size),
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    pin_text = json.dumps(pin_payload, indent=2) + "\n"
+    (src_dst / "UPSTREAM_PIN.json").write_text(pin_text, encoding="utf-8")
+    if (ROOT / "source").is_dir():
+        (ROOT / "source/UPSTREAM_PIN.json").write_text(pin_text, encoding="utf-8")
 
-    # 6. Write launcher scripts, branding, legal notices, and README
+    # 6. Write launcher scripts, branding, legal notices, and README (sync single canonical legal texts to repo root too)
     _write_scripts(stage_dir, starter_zip_name)
-    _write_branding_and_legal(stage_dir, fork_commit, patch_sha)
+    _write_branding_and_legal(stage_dir, patch_sha, sync_repo_root=True)
 
     # 7. Compute deterministic SHA256SUMS.txt covering critical binaries, startup modules, workers, packs, contracts, legal, source
     checksum_targets: list[Path] = []
@@ -600,7 +606,8 @@ def build_release(
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "upstream_tag": UPSTREAM_TAG,
         "upstream_commit": UPSTREAM_COMMIT,
-        "atlas_fork_commit": fork_commit,
+        "diff_patch_file": patch_path.name,
+        "diff_patch_sha256": patch_sha,
         "stripped_upstream_brand_files": list(STRIPPED_UPSTREAM_BRAND_FILES),
         "starter_pack": starter_summary,
         "checksum_file_count": len(manifest_files),
@@ -626,7 +633,7 @@ def build_release(
         "release_manifest_path": str(bundle_dir / "release_manifest.json"),
         "release_manifest_sha256": release_sha,
         "checksum_file_count": len(manifest_files),
-        "atlas_fork_commit": fork_commit,
+        "diff_patch_sha256": patch_sha,
         "starter_pack": starter_summary,
     }
 

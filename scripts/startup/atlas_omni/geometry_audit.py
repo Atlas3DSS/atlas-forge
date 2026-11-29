@@ -92,11 +92,15 @@ def audit_bmesh_object(
     *,
     depsgraph: Any | None = None,
     min_wall_threshold_mm: float = 0.8,
-    max_wall_samples: int = 2000,
+    max_wall_samples: int = 0,
     overhang_deg: float = 45.0,
     unit_scale_m: float = 1.0,
 ) -> dict[str, Any]:
-    """Run deterministic BMesh + BVHTree audit on a Blender mesh object."""
+    """Run deterministic BMesh + BVHTree audit on a Blender mesh object.
+
+    Checks EVERY triangle center AND EVERY vertex inward normal when max_wall_samples <= 0 (default),
+    eliminating sampling blind spots and single-vertex pits.
+    """
     import bmesh
     import bpy
     from mathutils import Vector
@@ -114,6 +118,7 @@ def audit_bmesh_object(
         bm.verts.ensure_lookup_table()
         bm.edges.ensure_lookup_table()
         bm.faces.ensure_lookup_table()
+        bm.normal_update()
 
         vert_count = len(bm.verts)
         edge_count = len(bm.edges)
@@ -177,23 +182,33 @@ def audit_bmesh_object(
         volume_m3 = bm.calc_volume(signed=True) * (unit_scale_m ** 3)
         volume_cm3 = round(volume_m3 * 1e6, 4)
 
-        # Inward-normal BVHTree wall thickness estimation (opposing walls only: hit_norm . n < -0.25)
+        # Inward-normal BVHTree wall thickness over EVERY triangle center AND EVERY vertex
+        # (opposing walls only: hit_norm . n < -0.25). Inverted shells (signed volume <= 0) remain unmeasured (None).
         bvh = BVHTree.FromBMesh(bm)
         wall_samples_mm: list[float] = []
         any_hit_min_mm: float | None = None
+        face_min_wall_mm: float | None = None
+        vertex_min_wall_mm: float | None = None
         min_wall_mm: float | None = None
         thin_wall_faces = 0
+        thin_wall_verts = 0
         overhang_faces = 0
         overhang_cos = -math.cos(math.radians(overhang_deg))
-        step = max(1, face_count // max(1, max_wall_samples)) if face_count > max_wall_samples else 1
+        step = (
+            max(1, face_count // max(1, max_wall_samples))
+            if (max_wall_samples > 0 and face_count > max_wall_samples)
+            else 1
+        )
         eps = 1e-5 / max(unit_scale_m, 1e-6)
+        v_eps = 2e-5 / max(unit_scale_m, 1e-6)
+        inverted_closed_shell = bool(watertight and volume_m3 <= 0.0)
 
         for i, f in enumerate(bm.faces):
             n = f.normal
             center = f.calc_center_median()
             if n.z < overhang_cos and (center.z - z_floor_m) * unit_scale_m * 1000.0 > 0.2:
                 overhang_faces += 1
-            if i % step != 0 or f.calc_area() <= 1e-12:
+            if inverted_closed_shell or i % step != 0 or f.calc_area() <= 1e-12:
                 continue
             origin = center - n * eps
             hit_loc, hit_norm, _hit_idx, hit_dist = bvh.ray_cast(origin, -n)
@@ -203,12 +218,39 @@ def audit_bmesh_object(
                     any_hit_min_mm = thickness_mm
                 if hit_norm is None or hit_norm.dot(n) < -0.25:
                     wall_samples_mm.append(thickness_mm)
+                    if face_min_wall_mm is None or thickness_mm < face_min_wall_mm:
+                        face_min_wall_mm = thickness_mm
                     if min_wall_mm is None or thickness_mm < min_wall_mm:
                         min_wall_mm = thickness_mm
                     if thickness_mm < min_wall_threshold_mm:
                         thin_wall_faces += 1
 
-        if min_wall_mm is None and any_hit_min_mm is not None:
+        # Vertex inward-normal rays catch single-vertex pits & narrow grooves between triangle centers
+        if not inverted_closed_shell:
+            v_step = (
+                max(1, vert_count // max(1, max_wall_samples))
+                if (max_wall_samples > 0 and vert_count > max_wall_samples)
+                else 1
+            )
+            for vi, v in enumerate(bm.verts):
+                if vi % v_step != 0:
+                    continue
+                vn = v.normal
+                if vn.length < 0.5:
+                    continue
+                hit_loc, hit_norm, _hit_idx, hit_dist = bvh.ray_cast(v.co - vn * v_eps, -vn)
+                if hit_loc is not None and hit_dist is not None:
+                    thickness_mm = (hit_dist + v_eps) * unit_scale_m * 1000.0
+                    if hit_norm is None or hit_norm.dot(vn) < -0.25:
+                        wall_samples_mm.append(thickness_mm)
+                        if vertex_min_wall_mm is None or thickness_mm < vertex_min_wall_mm:
+                            vertex_min_wall_mm = thickness_mm
+                        if min_wall_mm is None or thickness_mm < min_wall_mm:
+                            min_wall_mm = thickness_mm
+                        if thickness_mm < min_wall_threshold_mm:
+                            thin_wall_verts += 1
+
+        if min_wall_mm is None and not inverted_closed_shell and any_hit_min_mm is not None:
             min_wall_mm = any_hit_min_mm
         wall_sample_count = len(wall_samples_mm)
         p05_wall_mm: float | None = None
@@ -216,7 +258,7 @@ def audit_bmesh_object(
             wall_samples_mm.sort()
             p05_idx = min(wall_sample_count - 1, max(0, int(0.05 * wall_sample_count)))
             p05_wall_mm = round(wall_samples_mm[p05_idx], 4)
-        thin_wall_face_ratio = round(thin_wall_faces / wall_sample_count, 6) if wall_sample_count > 0 else 0.0
+        thin_wall_face_ratio = round((thin_wall_faces + thin_wall_verts) / wall_sample_count, 6) if wall_sample_count > 0 else 0.0
 
         overhang_ratio = round(overhang_faces / face_count, 6) if face_count > 0 else 0.0
         report: dict[str, Any] = {
@@ -237,9 +279,12 @@ def audit_bmesh_object(
             "z_min_mm": z_min_mm,
             "volume_cm3": volume_cm3,
             "min_wall_mm": round(min_wall_mm, 4) if min_wall_mm is not None else None,
+            "face_min_wall_mm": round(face_min_wall_mm, 4) if face_min_wall_mm is not None else None,
+            "vertex_min_wall_mm": round(vertex_min_wall_mm, 4) if vertex_min_wall_mm is not None else None,
             "p05_wall_mm": p05_wall_mm,
             "wall_sample_count": wall_sample_count,
             "thin_wall_face_count": thin_wall_faces,
+            "thin_wall_vertex_count": thin_wall_verts,
             "thin_wall_face_ratio": thin_wall_face_ratio,
             "overhang_face_ratio": overhang_ratio,
         }
@@ -259,26 +304,65 @@ def audit_bmesh_object(
 
 
 def repair_bmesh_object(obj: Any, merge_distance: float = 1e-5) -> dict[str, Any]:
-    """Deterministic manifold repair: remove doubles, delete loose, fill holes, recalc outward normals."""
+    """Deterministic manifold repair: remove doubles, delete loose, fill holes, recalc outward normals.
+
+    Leaves obj.data completely untouched (preserving sharp edges, seams, custom normals, vertex colors,
+    and shape keys) when zero geometry/winding defects exist.
+    """
     import bmesh
 
     mesh = obj.data
     bm = bmesh.new()
     try:
         bm.from_mesh(mesh)
+        bm.normal_update()
+        verts_before = len(bm.verts)
+        orig_normals = [f.normal.copy() for f in bm.faces]
+        vol_before = bm.calc_volume(signed=True)
+
         bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=merge_distance)
+        merged_verts = max(0, verts_before - len(bm.verts))
+
         loose_verts = [v for v in bm.verts if not v.link_faces]
+        removed_loose_verts = len(loose_verts)
         if loose_verts:
             bmesh.ops.delete(bm, geom=loose_verts, context="VERTS")
+        loose_edges = [e for e in bm.edges if not e.link_faces]
+        removed_loose_edges = len(loose_edges)
+        if loose_edges:
+            bmesh.ops.delete(bm, geom=loose_edges, context="EDGES")
+
         boundary = [e for e in bm.edges if len(e.link_faces) == 1]
+        filled_boundary_edges = len(boundary)
         if boundary:
             bmesh.ops.holes_fill(bm, edges=boundary, sides=0)
+
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        bm.to_mesh(mesh)
-        mesh.update()
+        bm.normal_update()
+        normals_flipped = 0
+        if merged_verts == 0 and removed_loose_verts == 0 and removed_loose_edges == 0 and filled_boundary_edges == 0:
+            if len(bm.faces) == len(orig_normals):
+                normals_flipped = sum(1 for old_n, f in zip(orig_normals, bm.faces) if old_n.dot(f.normal) < 0.0)
+            if normals_flipped == 0 and abs(bm.calc_volume(signed=True) - vol_before) > 1e-12:
+                normals_flipped = 1
+
+        changed = bool(
+            merged_verts > 0
+            or removed_loose_verts > 0
+            or removed_loose_edges > 0
+            or filled_boundary_edges > 0
+            or normals_flipped > 0
+        )
+        if changed:
+            bm.to_mesh(mesh)
+            mesh.update()
         return {
-            "removed_loose_verts": len(loose_verts),
-            "filled_boundary_edges": len(boundary),
+            "merged_verts": merged_verts,
+            "removed_loose_verts": removed_loose_verts,
+            "removed_loose_edges": removed_loose_edges,
+            "filled_boundary_edges": filled_boundary_edges,
+            "normals_flipped": normals_flipped,
+            "changed": changed,
         }
     finally:
         bm.free()

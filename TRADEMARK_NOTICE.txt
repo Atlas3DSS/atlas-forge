@@ -6,8 +6,11 @@ Built on Blender 5.2.5 LTS (GPL-3.0-or-later). Not an official Blender Foundatio
 1. Independent Atlas Product Mark
    "Atlas Forge" and "Atlas Creative Suite" are independent names for Atlas Creative Lab's
    distribution. "Blender" and the Blender logo are registered trademarks of the Blender
-   Foundation. Zero Blender Foundation logos or official Blender launcher branding are
-   included in this release package.
+   Foundation. No Blender Foundation logo is used as the Atlas Forge product icon, desktop
+   launcher, or application top-bar menu (app/blender.svg, app/blender-symbolic.svg, and
+   app/blender.desktop are stripped from the release bundle). Upstream Blender splash and
+   About dialog artwork remain compiled inside the app/blender binary (with the splash
+   screen disabled at startup by atlas_omni).
 
 2. Four-Way License Isolation
    - Atlas Forge core application (app/, bin/, source/): GPL-3.0-or-later.

@@ -3,9 +3,9 @@
   "all_zero": true,
   "binary_version_line": "Atlas Forge 5.2.5 LTS",
   "release_tarball_name": "atlas-forge-5.2.5-linux-x64.tar.gz",
-  "release_tarball_sha256": "2e445acb5fce1a8ef1fbe836f77f1788cb912fded3aea911c5aec75a6e19af72",
+  "release_tarball_sha256": "b6cb1968251b175e42c2b860c8d962eaead08b79d2e7c75bdd5045590f6c218f",
   "display_size": "1440x900",
-  "renderer": "Xvfb + Mesa Vulkan Lavapipe",
+  "renderer": "Xvfb + Mesa Vulkan Lavapipe (software Vulkan, 0 GPUs)",
   "shadow_mask_pad_px": 40,
   "omni_rect_px": [
     324.17,
@@ -15,7 +15,7 @@
   ],
   "creative_areas": 1,
   "power_user_areas": 4,
-  "captured_at_utc": "2026-11-29T21:35:16Z",
+  "captured_at_utc": "2026-11-29T22:51:59Z",
   "states": {
     "blender_creative_mode.png": {
       "diff_outside_mask_px": 0,

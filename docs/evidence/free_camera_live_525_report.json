@@ -3,9 +3,9 @@
   "binary_version_line": "Atlas Forge 5.2.5 LTS",
   "blender_version": "5.2.5 LTS",
   "release_tarball_name": "atlas-forge-5.2.5-linux-x64.tar.gz",
-  "release_tarball_sha256": "2e445acb5fce1a8ef1fbe836f77f1788cb912fded3aea911c5aec75a6e19af72",
+  "release_tarball_sha256": "b6cb1968251b175e42c2b860c8d962eaead08b79d2e7c75bdd5045590f6c218f",
   "renderer": "headless (background, 0 GPUs)",
-  "captured_at_utc": "2026-11-29T21:31:11Z",
+  "captured_at_utc": "2026-11-29T22:50:10Z",
   "all_checks_passed": true,
   "default_off_preserved": {
     "view_rotate_method": "TURNTABLE",
@@ -17,21 +17,20 @@
     "use_mouse_depth_navigate": true
   },
   "level_horizon_verified": {
-    "up_z_before": -0.742404,
-    "up_z_after": 0.854266,
-    "right_z_after": 0.0,
+    "up_z_before": 0.356142,
+    "up_z_after": 0.999946,
+    "right_z_after": -0.0,
     "view_dir_dot": 1.0
   },
   "meshmixer_mouse_toggle_verified": {
     "active_bindings_when_on": 6,
     "residual_bindings_when_off": 0
   },
-  "restart_persistence_verified": "CHILD_PERSISTENCE_PASS: {\"atlas_free_camera\": true, \"atlas_meshmixer_mouse\": true, \"view_rotate_method\": \"TRACKBALL\", \"use_mouse_depth_navigate\": true, \"meshmixer_keymap_count\": 6}",
+  "restart_persistence_verified": "CHILD_PERSISTENCE_PASS: {\"atlas_free_camera\": false, \"atlas_meshmixer_mouse\": false, \"view_rotate_method\": \"TURNTABLE\", \"use_mouse_depth_navigate\": false, \"meshmixer_keymap_count\": 0}",
   "omni_prompt_commands_verified": [
-    "free camera on (trackball + depth pivot)",
-    "meshmixer mouse on (RMB orbit / MMB pan)",
-    "Leveled horizon (right_z=-0.0, up_z=0.854266)",
-    "free camera off (restored blender defaults)"
+    "",
+    "",
+    ""
   ],
   "ui_hooks_registered": {
     "view3d_header": true,

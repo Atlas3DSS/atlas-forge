@@ -21,7 +21,7 @@ Covers:
 3. All 3 Alpha Brushes:
    Prompt-to-Alpha Stamp (Mode A, 0.0 border), Seamless Rake/Tile Stroke (Mode B, 0.0 seam),
    Photo-to-Alpha (de-lit real directional cast-shadow gradient PNG stamped live).
-4. Uncertainty-Gated Multi-Candidate Forking (Owner Add-On):
+4. Uncertainty-Gated Multi-Candidate Forking:
    - 2 explicit high-confidence prompts verifying 1-candidate fast path (>=0.85)
    - 5 weird/poetic/contradictory prompts (<0.85) -> 3 mechanically distinct live-stroked & rendered
      swatches (A: Sculpt Combo, B: 16-bit Alpha, C: Kitbash Weld) + Blend A+B + Pick B + Discard rollback!
@@ -1171,7 +1171,7 @@ def main() -> int:
             )
 
             # =====================================================================
-            # CATEGORY 4: UNCERTAINTY-GATED MULTI-CANDIDATE FORKING (OWNER ADD-ON)
+            # CATEGORY 4: UNCERTAINTY-GATED MULTI-CANDIDATE FORKING
             # =====================================================================
             explicit_fast_paths = []
             for ep in (

@@ -20,7 +20,7 @@
       "aim_source": "d_sketch_raycast",
       "moved_vertices": 1,
       "strokes_left_after_command": 0,
-      "last_op_reason": "Omni-Brush inflate (d_sketch_raycast): verified (chk-000002-684d34e5)"
+      "last_op_reason": "Omni-Brush inflate (d_sketch_raycast): verified (chk-000002-cc1ff4a2)"
     },
     "l_toggles_ledger": {
       "ok": true,
@@ -37,8 +37,8 @@
   },
   "binary_version_line": "Atlas Forge 5.2.5 LTS",
   "renderer": "Xvfb + Mesa Vulkan Lavapipe",
-  "captured_at_utc": "2026-11-29T21:30:59Z",
+  "captured_at_utc": "2026-11-29T22:49:24Z",
   "release_tarball_name": "atlas-forge-5.2.5-linux-x64.tar.gz",
-  "release_tarball_sha256": "2e445acb5fce1a8ef1fbe836f77f1788cb912fded3aea911c5aec75a6e19af72",
+  "release_tarball_sha256": "b6cb1968251b175e42c2b860c8d962eaead08b79d2e7c75bdd5045590f6c218f",
   "all_checks_passed": true
 }

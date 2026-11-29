@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -25,6 +27,7 @@ import time
 
 import bpy
 import bmesh
+from mathutils import Vector
 
 import atlas_omni
 from atlas_omni.geometry_audit import audit_bmesh_object
@@ -489,13 +492,41 @@ def main() -> int:
             "total_checkpoints": total_ckpts,
         }
 
-        # 11. /repair restores mesh cleanly if monotonic check fails, and /audit reports failure when no mesh is active
-        ldir_rep = tmp_path / "repair_fail"
+        # 11. /repair refuses clean cube (0 checkpoints), repairs genuine hole, refuses thin 0.5mm plate, and rolls back open plane
+        ldir_rep = tmp_path / "repair_checks"
         os.environ["ATLAS_LEDGER_DIR"] = str(ldir_rep)
-        # Seed a verified high-score head first, then try /repair on a single open plane (cannot be closed -> rejected)
-        good_cube = _make_cm_scale_plate("GoodCube", size_m=0.020, thick_m=0.020, cuts=2, empty=True)
+        clean_cube = _make_cm_scale_plate("CleanCube", size_m=0.020, thick_m=0.020, cuts=2, empty=True)
         atlas_omni._submit_omni_prompt("/repair", bpy.context)
-        good_rep_ok = bool(st["last_op_ok"])
+        with AtlasVerifiedLedger(ldir_rep) as led:
+            clean_rep_ckpts = len(led.list_checkpoints())
+        clean_rep_refused = (not st["last_op_ok"]) and (clean_rep_ckpts == 0)
+
+        # Genuine fixable hole on a 20 mm cube -> repaired & verified
+        bm_h = bmesh.new()
+        bm_h.from_mesh(clean_cube.data)
+        bm_h.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm_h, geom=[bm_h.faces[0]], context="FACES")
+        bm_h.to_mesh(clean_cube.data)
+        bm_h.free()
+        clean_cube.data.update()
+        atlas_omni._submit_omni_prompt("/repair", bpy.context)
+        hole_rep_ok = bool(st["last_op_ok"]) and audit_bmesh_object(clean_cube, min_wall_threshold_mm=1.2)["watertight"]
+
+        # Thin 0.5 mm plate with hole -> repaired geometry still < 1.2 mm -> MUST refuse!
+        ldir_thin_rep = tmp_path / "repair_thin"
+        os.environ["ATLAS_LEDGER_DIR"] = str(ldir_thin_rep)
+        thin_rep = _make_cm_scale_plate("ThinRep", size_m=0.020, thick_m=0.0005, cuts=4, empty=True)
+        bm_th = bmesh.new()
+        bm_th.from_mesh(thin_rep.data)
+        bm_th.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm_th, geom=[bm_th.faces[0]], context="FACES")
+        bm_th.to_mesh(thin_rep.data)
+        bm_th.free()
+        thin_rep.data.update()
+        atlas_omni._submit_omni_prompt("/repair", bpy.context)
+        with AtlasVerifiedLedger(ldir_thin_rep) as led:
+            thin_rep_verified = [c for c in led.list_checkpoints() if c.get("verification") == "verified"]
+        thin_rep_refused = (not st["last_op_ok"]) and (len(thin_rep_verified) == 0)
 
         bm_p = bmesh.new()
         bmesh.ops.create_grid(bm_p, x_segments=2, y_segments=2, size=0.01)
@@ -512,11 +543,236 @@ def main() -> int:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         atlas_omni._submit_omni_prompt("/audit", bpy.context)
         audit_empty_failed = not st["last_op_ok"]
-        checks["repair_rollback_and_empty_audit_failure"] = {
-            "ok": bool(good_rep_ok and repair_rb_ok and audit_empty_failed),
-            "good_repair_ok": good_rep_ok,
+        checks["repair_wall_guard_noop_and_rollback"] = {
+            "ok": bool(clean_rep_refused and hole_rep_ok and thin_rep_refused and repair_rb_ok and audit_empty_failed),
+            "clean_cube_refused_zero_ckpts": clean_rep_refused,
+            "hole_cube_repaired": hole_rep_ok,
+            "thin_0p5mm_refused": thin_rep_refused,
             "failed_repair_restored_mesh": repair_rb_ok,
             "empty_scene_audit_sets_failure": audit_empty_failed,
+        }
+
+        # 12. /trellis WITHOUT ATLAS_TRELLIS_DRY_RUN=1 against bundled dry-run worker:
+        # verifies no json NameError, '(dry-run)' visible in 72-char HUD receipt, 0 leaked AtlasTrellisCandidate_*
+        ldir_tr = tmp_path / "trellis_no_env"
+        os.environ["ATLAS_LEDGER_DIR"] = str(ldir_tr)
+        os.environ.pop("ATLAS_TRELLIS_DRY_RUN", None)
+        tplate = _make_cm_scale_plate("TrellisNoEnv", size_m=0.040, thick_m=0.008, cuts=16, empty=True)
+        tsha0 = audit_bmesh_object(tplate, min_wall_threshold_mm=1.2)["geometry_sha256"]
+        disc_no_env = tmp_path / "trellis_no_env.json"
+        tproc2 = _spawn_trellis_dryrun(repo_root, disc_no_env)
+        try:
+            os.environ["ATLAS_TRELLIS_DISCOVERY"] = str(disc_no_env)
+            bpy.context.scene.cursor.location = (0.010, -0.010, 0.008)
+            atlas_omni._submit_omni_prompt("/trellis grow gothic crest", bpy.context)
+            tr_ok = bool(st["last_op_ok"])
+            rec_label = str((st.get("receipt") or {}).get("label") or "")
+            leftover_cands = [o.name for o in bpy.data.objects if "AtlasTrellisCandidate" in o.name]
+            tsha1 = audit_bmesh_object(tplate, min_wall_threshold_mm=1.2)["geometry_sha256"]
+        finally:
+            tproc2.terminate()
+            tproc2.wait(timeout=5)
+            os.environ.pop("ATLAS_TRELLIS_DISCOVERY", None)
+        checks["trellis_without_dryrun_env_clean_and_labeled"] = {
+            "ok": bool(tr_ok and ("dry-run" in rec_label.lower()) and (not leftover_cands) and (tsha1 != tsha0)),
+            "receipt_label": rec_label,
+            "leftover_candidates": leftover_cands,
+        }
+
+        # 13. Full attribute preservation (sharp edges, seams, custom normals, vertex colors, shape keys, UVs, groups, materials)
+        # across BOTH FAILED/NO-OP commands AND ACCEPTED strokes + /rollback!
+        def _dress_full(ob, *, shape_key: bool = True):
+            me = ob.data
+            uv = me.uv_layers.new(name="UVMap")
+            for i, d_uv in enumerate(uv.data):
+                d_uv.uv = ((i * 37 % 101) / 101.0, (i * 53 % 89) / 89.0)
+            g = ob.vertex_groups.new(name="grpA")
+            for vi in range(0, len(me.vertices), 3):
+                g.add([vi], 0.75, "REPLACE")
+            me.materials.append(bpy.data.materials.new("M0"))
+            me.materials.append(bpy.data.materials.new("M1"))
+            for p in me.polygons:
+                p.material_index = 1 if p.index % 4 == 0 else 0
+                p.use_smooth = (p.index % 3 != 0)
+            for e in me.edges:
+                e.use_edge_sharp = (e.index % 5 == 0)
+                e.use_seam = (e.index % 7 == 0)
+            ca = me.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="POINT")
+            for i, c_el in enumerate(ca.data):
+                c_el.color = ((i % 11) / 10.0, (i % 7) / 6.0, 0.5, 1.0)
+            if shape_key:
+                ob.shape_key_add(name="Basis")
+                sk = ob.shape_key_add(name="Bulge")
+                sk.value = 0.0
+                for i, kd in enumerate(sk.data):
+                    if i % 9 == 0:
+                        kd.co.z += 0.001
+            me.update()
+            nors = [(Vector(me.corner_normals[l.index].vector) + Vector((0.15, 0.05, 0.0))).normalized() for l in me.loops]
+            me.normals_split_custom_set([tuple(n) for n in nors])
+            me.update()
+            bpy.context.view_layer.update()
+
+        def _full_sig(ob) -> dict:
+            me = ob.data
+            return {
+                "sharp": sum(1 for e in me.edges if e.use_edge_sharp),
+                "seams": sum(1 for e in me.edges if e.use_seam),
+                "has_custom_normals": bool(me.has_custom_normals),
+                "vcol": len(me.color_attributes),
+                "uv": len(me.uv_layers),
+                "vgroups": len(ob.vertex_groups),
+                "mats": [m.name if m else None for m in me.materials],
+                "mat1_faces": sum(1 for p in me.polygons if p.material_index == 1),
+                "shape_keys": (
+                    [(kb.name, sum(1 for i, d in enumerate(kb.data) if abs(d.co.z - me.vertices[i].co.z) > 1e-6)) for kb in me.shape_keys.key_blocks]
+                    if me.shape_keys
+                    else []
+                ),
+            }
+
+        ldir_attr = tmp_path / "full_attrs"
+        os.environ["ATLAS_LEDGER_DIR"] = str(ldir_attr)
+        rob = _make_cm_scale_plate("RichSK", size_m=0.040, thick_m=0.008, cuts=12, empty=True)
+        _dress_full(rob, shape_key=True)
+        sig0 = _full_sig(rob)
+        c_rob0 = _coords(rob)
+        bpy.context.scene.cursor.location = (0.5, 0.5, 0.5)
+        failed_preserved = True
+        for fail_cmd in ("/brush crease radius 6mm", "/alpha stamp dragon scales", "/repair", "/hollow", "/stamp", "/cut"):
+            atlas_omni._submit_omni_prompt(fail_cmd, bpy.context)
+            if _full_sig(rob) != sig0 or _coords(rob) != c_rob0 or len(rob.modifiers) != 0:
+                failed_preserved = False
+        # Accepted stroke on shape-key mesh preserves all attributes + /rollback restores exact baseline
+        bpy.context.scene.cursor.location = (0.0, 0.0, 0.008)
+        atlas_omni._submit_omni_prompt("/brush inflate radius 7mm", bpy.context)
+        hit_ok = bool(st["last_op_ok"]) and (_full_sig(rob) == sig0) and (_coords(rob) != c_rob0)
+        atlas_omni._submit_omni_prompt("/rollback 1", bpy.context)
+        rb_full_ok = bool(st["last_op_ok"]) and (_full_sig(rob) == sig0) and (_coords(rob) == c_rob0)
+        checks["full_attribute_and_shapekey_preservation"] = {
+            "ok": bool(failed_preserved and hit_ok and rb_full_ok),
+            "failed_commands_untouched": failed_preserved,
+            "accepted_brush_preserves_all_attrs": hit_ok,
+            "rollback_restores_all_attrs": rb_full_ok,
+            "sig": sig0,
+        }
+
+        # 14. Single-vertex 0.3 mm pit caught by all-triangle + all-vertex wall audit & rejected by /brush inflate
+        ldir_pit = tmp_path / "pit_audit"
+        os.environ["ATLAS_LEDGER_DIR"] = str(ldir_pit)
+        pit = _make_cm_scale_plate("PitPlate", size_m=0.040, thick_m=0.0025, cuts=24, empty=True)
+        tops = sorted([v for v in pit.data.vertices if abs(v.co.z - 0.0025) < 1e-9], key=lambda v: v.co.x**2 + v.co.y**2)
+        tops[0].co.z = 0.0003
+        pit.data.update()
+        pit_a = audit_bmesh_object(pit, min_wall_threshold_mm=1.2)
+        bpy.context.scene.cursor.location = (0.012, 0.012, 0.0025)
+        atlas_omni._submit_omni_prompt("/brush inflate radius 4mm", bpy.context)
+        pit_caught = (pit_a["min_wall_mm"] is not None) and (float(pit_a["min_wall_mm"]) < 0.35) and (not st["last_op_ok"])
+        checks["single_vertex_pit_caught_and_rejected"] = {
+            "ok": pit_caught,
+            "measured_min_wall_mm": pit_a["min_wall_mm"],
+            "brush_rejected": not st["last_op_ok"],
+        }
+
+        # 15. No verified receipt for nothing: /heal on flat plate, /keep with no proposal, /stamp 0.5m away, /inspect clean
+        ldir_noop = tmp_path / "noop_guards"
+        os.environ["ATLAS_LEDGER_DIR"] = str(ldir_noop)
+        nplate = _make_cm_scale_plate("NoOpPlate", size_m=0.040, thick_m=0.008, cuts=12, empty=True)
+        bpy.context.scene.cursor.location = (0.0, 0.0, 0.008)
+        st["mode"] = "idle"
+        st["active_fork"] = None
+        st["last_cut"] = None
+        noop_res = {}
+        for cmd, cur in (
+            ("/heal radius 6mm", (0.0, 0.0, 0.008)),
+            ("/keep", (0.0, 0.0, 0.008)),
+            ("/inspect", (0.0, 0.0, 0.008)),
+            ("/stamp", (0.5, 0.5, 0.5)),
+        ):
+            bpy.context.scene.cursor.location = cur
+            atlas_omni._submit_omni_prompt(cmd, bpy.context)
+            noop_res[cmd] = (not st["last_op_ok"]) and ((st.get("receipt") or {}).get("state") == "failed")
+        with AtlasVerifiedLedger(ldir_noop) as led:
+            noop_ckpts = len(led.list_checkpoints())
+        checks["no_verified_receipt_for_noop"] = {
+            "ok": bool(all(noop_res.values()) and noop_ckpts == 0),
+            "results": noop_res,
+            "checkpoints_written": noop_ckpts,
+        }
+
+        # 16. Per-.blend ledger isolation, first-save migration, parent rollback, /cut discard, snapshot tamper & spoof defense
+        os.environ.pop("ATLAS_LEDGER_DIR", None)
+        bdir = tmp_path / "blend_iso"
+        bdir.mkdir(parents=True, exist_ok=True)
+        p_unsaved = _make_cm_scale_plate("PartA", size_m=0.040, thick_m=0.008, cuts=12, empty=True)
+        c_u0 = _coords(p_unsaved)
+        bpy.context.scene.cursor.location = (0.0, 0.0, 0.008)
+        atlas_omni._submit_omni_prompt("/brush inflate radius 7mm", bpy.context)
+        c_u1 = _coords(p_unsaved)
+        bpy.ops.wm.save_as_mainfile(filepath=str(bdir / "model_a.blend"))
+        atlas_omni._submit_omni_prompt("/rollback 1", bpy.context)
+        mig_ok = bool(st["last_op_ok"]) and (_coords(p_unsaved) == c_u0)
+        # Re-edit twice, rollback 2, brush, discard -> must land on ckpt 2 (NOT abandoned ckpt 3!)
+        atlas_omni._submit_omni_prompt("/brush inflate radius 7mm", bpy.context)
+        c_k1 = _coords(p_unsaved)
+        atlas_omni._submit_omni_prompt("/keep", bpy.context)
+        atlas_omni._submit_omni_prompt("/brush inflate radius 9mm", bpy.context)
+        atlas_omni._submit_omni_prompt("/keep", bpy.context)
+        with AtlasVerifiedLedger(atlas_omni._project_ledger_dir()) as led:
+            seq_k1 = [c["sequence"] for c in led.list_checkpoints() if c["verification"] == "verified"][-2]
+        atlas_omni._submit_omni_prompt(f"/rollback {seq_k1}", bpy.context)
+        atlas_omni._submit_omni_prompt("/brush crease radius 5mm", bpy.context)
+        atlas_omni._submit_omni_prompt("/discard", bpy.context)
+        parent_discard_ok = bool(st["last_op_ok"]) and (_coords(p_unsaved) == c_k1)
+        # Second .blend in same folder gets isolated ledger
+        p_other = _make_cm_scale_plate("PartA", size_m=0.020, thick_m=0.004, cuts=6, empty=True)
+        bpy.ops.wm.save_as_mainfile(filepath=str(bdir / "model_b.blend"))
+        atlas_omni._submit_omni_prompt("/rollback 1", bpy.context)
+        iso_ok = (not st["last_op_ok"]) and (len(p_other.data.vertices) == len(_coords(p_other)))
+        # /cut -> /discard removes halves & keeps source active
+        p_cut = _make_cm_scale_plate("CutDisc", size_m=0.030, thick_m=0.030, cuts=6, empty=True)
+        os.environ["ATLAS_LEDGER_DIR"] = str(tmp_path / "cut_disc_led")
+        atlas_omni._submit_omni_prompt("/cut", bpy.context)
+        cut_active_src = bpy.context.view_layer.objects.active is p_cut
+        atlas_omni._submit_omni_prompt("/discard", bpy.context)
+        cut_disc_ok = bool(st["last_op_ok"]) and cut_active_src and ("CutDisc_Lower" not in bpy.data.objects) and ("CutDisc_Upper" not in bpy.data.objects)
+        checks["ledger_isolation_migration_parent_and_cut_discard"] = {
+            "ok": bool(mig_ok and parent_discard_ok and iso_ok and cut_disc_ok),
+            "first_save_migration": mig_ok,
+            "rollback_brush_discard_parent": parent_discard_ok,
+            "same_folder_blend_isolation": iso_ok,
+            "cut_active_and_discard": cut_disc_ok,
+        }
+
+        # 17. /alpha distinct prompts + spaced/relative photo paths + /brush hollow stays sculpt
+        ldir_ap = tmp_path / "alpha_distinct"
+        os.environ["ATLAS_LEDGER_DIR"] = str(ldir_ap)
+        seen_alpha_shas = set()
+        for pr in ("heraldic shield crest", "ornate gothic filigree scroll", "chipped stone masonry blocks", "dragon scales", "chainmail", "grayscale noise", "email logo"):
+            ob_a = _make_cm_scale_plate("AlphaTest", size_m=0.040, thick_m=0.008, cuts=12, empty=True)
+            bpy.context.scene.cursor.location = (0.0, 0.0, 0.008)
+            atlas_omni._submit_omni_prompt(f"/alpha stamp {pr} radius 10mm", bpy.context)
+        seen_alpha_shas = {
+            hashlib.sha256(p.read_bytes()).hexdigest()[:12]
+            for p in (ldir_ap / "alphas").glob("*_16bit.png")
+        }
+        spaced_dir = tmp_path / "dir with space"
+        spaced_dir.mkdir(parents=True, exist_ok=True)
+        spaced_photo = spaced_dir / "my photo.png"
+        spaced_photo.write_bytes(encode_png_gray16(32, 32, [[0.1 + 0.8 * ((x + y) % 2) for x in range(32)] for y in range(32)]))
+        ob_sp = _make_cm_scale_plate("SpacedPhoto", size_m=0.040, thick_m=0.008, cuts=12, empty=True)
+        bpy.context.scene.cursor.location = (0.0, 0.0, 0.008)
+        atlas_omni._submit_omni_prompt(f'/alpha from photo "{spaced_photo}" radius 8mm', bpy.context)
+        spaced_ok = bool(st["last_op_ok"])
+        atlas_omni._submit_omni_prompt("/alpha from photo nonexistent_bare.png radius 8mm", bpy.context)
+        missing_photo_refused = not st["last_op_ok"]
+        brush_hollow_kind = compile_omni_brush_prompt("/brush hollow out the shell").brush_kind
+        checks["alpha_distinct_spaced_photo_and_brush_dispatch"] = {
+            "ok": bool(len(seen_alpha_shas) == 7 and spaced_ok and missing_photo_refused and brush_hollow_kind == "sculpt"),
+            "distinct_alpha_count": len(seen_alpha_shas),
+            "spaced_photo_ok": spaced_ok,
+            "missing_photo_refused": missing_photo_refused,
+            "brush_hollow_kind": brush_hollow_kind,
         }
 
     all_passed = all(bool(v.get("ok")) for v in checks.values())
