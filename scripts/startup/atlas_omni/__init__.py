@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Built-in Atlas Forge (Built on Blender) startup package — v1.1 Zero-Chrome Creative Mode,
 Interactive Prompt/Mic & Sketch HUD, Lit Hero Startup Scene, Omni IPC, Verified Ledger, Bridges.
 

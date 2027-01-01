@@ -1,21 +1,24 @@
 diff --git a/NOTICE_ATLAS.md b/NOTICE_ATLAS.md
 new file mode 100644
-index 00000000..cde20230
+index 00000000..079eac6b
 --- /dev/null
 +++ b/NOTICE_ATLAS.md
-@@ -0,0 +1,12 @@
-+# Atlas Forge 5.2.5 LTS — Derivative Notice
+@@ -0,0 +1,15 @@
++# Atlas Forge — Attribution, License Boundaries & Trademark Notice
 +
-+Atlas Forge 5.2.5 LTS is an independent derivative distribution built from
-+upstream Blender 5.2.5 LTS (pinned upstream commit `5f2fd03c4701bff02694e06c861d9a4658155710`)
-+and licensed under GNU GPL-3.0-or-later.
++**Attribution:** Built on Blender 5.2.5 LTS (GNU GPL-3.0-or-later, upstream `v5.2.5` @ `5f2fd03c4701bff02694e06c861d9a4658155710`). Not an official Blender Foundation release.
 +
-+- **Not affiliated with or endorsed by the Blender Foundation.**
-+- No Blender Foundation logo is used as the product icon, desktop launcher icon,
-+  or top-bar branding; upstream splash and About artwork remain unmodified in the
-+  compiled binary datafiles.
-+- Source code and exact upstream diff patch are provided alongside every release
-+  under GNU GPL-3.0-or-later (see `GPL3_SOURCE_OFFER.txt` and `TRADEMARK_NOTICE.txt`).
++## License (GPL-3.0-or-later)
++- Upstream Blender source files and all modifications linked or loaded into the Atlas Forge binary (including `scripts/startup/atlas_omni/`) are distributed under the GNU General Public License, Version 3 (or later), retaining all upstream `doc/license/` notices and copyright headers.
++- Out-of-process services remain separate programs communicating strictly over loopback HTTP/SSE and atomic file manifests:
++  - `atlas-ingine` / `ingine-serve` (Apache-2.0) on `127.0.0.1:8003` (`atlas-omni-ipc/v1`)
++  - TRELLIS.2-4B 3D worker (MIT, `workers/trellis_mit/`) over `POST /v1/atlas/3d/trellis` + staged `.glb`
++  - Godot by Atlas (MIT) over `127.0.0.1:47192` (`atlas-asset-bridge/v1`)
++  - DragonFruit by Atlas (AGPL-3.0-or-later) over `127.0.0.1:47391` (`atlas-mesh-handoff/v1`)
++
++## Trademark Separation
++- "Blender" and the Blender logo are registered trademarks of the Blender Foundation.
++- "Atlas Forge" is Atlas Creative Lab's independent distribution name (`-DATLAS_BRAND_NAME="Atlas Forge"`, `brand.products.blender.name = "Atlas Forge"`), retaining nominative attribution ("Built on Blender 5.2.5 LTS. Not an official Blender Foundation release.") and excluding all Blender Foundation logo and desktop launcher artwork.
 diff --git a/scripts/presets/interface_theme/Atlas_Dark.xml b/scripts/presets/interface_theme/Atlas_Dark.xml
 new file mode 100644
 index 00000000..b9d3d9c6
@@ -1297,11 +1300,11 @@ index 00000000..b9d3d9c6
 +</bpy>
 diff --git a/scripts/startup/atlas_omni/__init__.py b/scripts/startup/atlas_omni/__init__.py
 new file mode 100644
-index 00000000..47d05d34
+index 00000000..0a7cc97e
 --- /dev/null
 +++ b/scripts/startup/atlas_omni/__init__.py
 @@ -0,0 +1,2105 @@
-+# SPDX-License-Identifier: GPL-2.0-or-later
++# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Built-in Atlas Forge (Built on Blender) startup package — v1.1 Zero-Chrome Creative Mode,
 +Interactive Prompt/Mic & Sketch HUD, Lit Hero Startup Scene, Omni IPC, Verified Ledger, Bridges.
 +
@@ -3537,11 +3540,11 @@ index 00000000..17b52151
 +    else: print(json.dumps(tokens['color'], indent=1))
 diff --git a/scripts/startup/atlas_omni/bones_first.py b/scripts/startup/atlas_omni/bones_first.py
 new file mode 100644
-index 00000000..ca6ef1a9
+index 00000000..20650499
 --- /dev/null
 +++ b/scripts/startup/atlas_omni/bones_first.py
 @@ -0,0 +1,1024 @@
-+# SPDX-License-Identifier: GPL-2.0-or-later
++# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Bones-First Rig-Conditioned TRELLIS + Omni Animation Workbench inside Atlas Forge (Built on Blender).
 +
 +Inverts AI 3D rigging to BONES-FIRST so characters have clean skeletons from frame 1:
@@ -5306,11 +5309,11 @@ index 00000000..646d357e
 +}
 diff --git a/scripts/startup/atlas_omni/free_camera.py b/scripts/startup/atlas_omni/free_camera.py
 new file mode 100644
-index 00000000..1fcce660
+index 00000000..d510b836
 --- /dev/null
 +++ b/scripts/startup/atlas_omni/free_camera.py
 @@ -0,0 +1,492 @@
-+# SPDX-License-Identifier: GPL-2.0-or-later
++# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Optional Free Camera (Meshmixer Style) navigation mode for Atlas Forge (Built on Blender).
 +
 +Design guarantees:
@@ -6178,11 +6181,11 @@ index 00000000..f49b5a7d
 +        bm.free()
 diff --git a/scripts/startup/atlas_omni/hero_scene.py b/scripts/startup/atlas_omni/hero_scene.py
 new file mode 100644
-index 00000000..d700377d
+index 00000000..dad22832
 --- /dev/null
 +++ b/scripts/startup/atlas_omni/hero_scene.py
 @@ -0,0 +1,1030 @@
-+# SPDX-License-Identifier: GPL-2.0-or-later
++# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Procedural studio-lit Atlas Hero Startup Scene replacing Blender's default cube.
 +
 +Builds an obsidian fluted museum pedestal, three nested bevelled titanium/brass armillary
@@ -7741,11 +7744,11 @@ index 00000000..31df034f
 +        )
 diff --git a/scripts/startup/atlas_omni/omni_brush.py b/scripts/startup/atlas_omni/omni_brush.py
 new file mode 100644
-index 00000000..3a0c5a36
+index 00000000..08ae8e8b
 --- /dev/null
 +++ b/scripts/startup/atlas_omni/omni_brush.py
 @@ -0,0 +1,4579 @@
-+# SPDX-License-Identifier: GPL-2.0-or-later
++# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Omni-First Meshmixer / Omni-Brush Surgery Workbench inside Atlas Forge (Built on Blender).
 +
 +Keeps Creative Mode zero-chrome at rest (atlas-creative-ui/v1.1 + Ctrl+F10 Power User) while
@@ -12326,11 +12329,11 @@ index 00000000..3a0c5a36
 +    return {"action": action, "slot": slot, "ok": bool(ok), "checkpoint_id": ckpt_id, "reason": reason, "result": res, "after_audit": after}
 diff --git a/scripts/startup/atlas_omni/pro_packs.py b/scripts/startup/atlas_omni/pro_packs.py
 new file mode 100644
-index 00000000..d84cb05a
+index 00000000..b54f4a48
 --- /dev/null
 +++ b/scripts/startup/atlas_omni/pro_packs.py
 @@ -0,0 +1,508 @@
-+# SPDX-License-Identifier: GPL-2.0-or-later
++# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Open-Core / Pro Studio Asset Pack verifier, builder, and local registry for Atlas Forge (Built on Blender).
 +
 +Implements contract: atlas-pro-pack/v1 (contracts/pro_pack.schema.json).
@@ -12840,11 +12843,11 @@ index 00000000..d84cb05a
 +        return assets
 diff --git a/scripts/startup/atlas_omni/sculpt_alpha.py b/scripts/startup/atlas_omni/sculpt_alpha.py
 new file mode 100644
-index 00000000..40d203f7
+index 00000000..272aef7a
 --- /dev/null
 +++ b/scripts/startup/atlas_omni/sculpt_alpha.py
-@@ -0,0 +1,918 @@
-+# SPDX-License-Identifier: GPL-2.0-or-later
+@@ -0,0 +1,920 @@
++# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Deterministic 16-bit Sculpt Alpha synthesizer, post-processor, and library cache.
 +
 +Runs cleanly in BOTH plain Python 3 (unit tests) and Blender 5.2.5 LTS bundled Python with zero
@@ -13308,12 +13311,14 @@ index 00000000..40d203f7
 +                else:
 +                    h = 0.50 + 0.04 * math.sin(u * 29.0 + p_phase) * math.sin(v * 31.0)
 +            elif kind == "chainmail":
-+                # Interlocking chainmail rings
-+                cells = 6.0 * p_freq_scale
-+                fx = (u * cells) % 1.0 - 0.5
-+                fy = (v * cells) % 1.0 - 0.5
++                # Interlocking periodic chainmail rings (integer cell count prevents quadrant seams when tiled)
++                cells = max(5, int(round(6.0 * p_freq_scale)))
++                pu = (x / float(size)) * cells
++                pv = (y / float(size)) * cells
++                fx = (pu % 1.0) - 0.5
++                fy = (pv % 1.0) - 0.5
 +                r1 = math.hypot(fx, fy)
-+                r2 = math.hypot(((u * cells + 0.5) % 1.0) - 0.5, ((v * cells + 0.5) % 1.0) - 0.5)
++                r2 = math.hypot(((pu + 0.5) % 1.0) - 0.5, ((pv + 0.5) % 1.0) - 0.5)
 +                ring1 = math.exp(-((r1 - 0.34) ** 2) / 0.008)
 +                ring2 = math.exp(-((r2 - 0.34) ** 2) / 0.008) * 0.85
 +                h = max(ring1, ring2)
@@ -13764,11 +13769,11 @@ index 00000000..40d203f7
 +    return (v00 * (1.0 - tx) + v10 * tx) * (1.0 - ty) + (v01 * (1.0 - tx) + v11 * tx) * ty
 diff --git a/scripts/startup/atlas_omni/trellis_slot.py b/scripts/startup/atlas_omni/trellis_slot.py
 new file mode 100644
-index 00000000..6e8397c7
+index 00000000..e5243222
 --- /dev/null
 +++ b/scripts/startup/atlas_omni/trellis_slot.py
 @@ -0,0 +1,1145 @@
-+# SPDX-License-Identifier: GPL-2.0-or-later
++# SPDX-License-Identifier: GPL-3.0-or-later
 +"""Closed-loop monotonic Plan -> Generate -> Audit -> Repair -> Regenerate engine for TRELLIS.2-4B.
 +
 +Communicates strictly out-of-process with the MIT TRELLIS.2 worker over loopback HTTP
@@ -15346,7 +15351,7 @@ index edd4f6cb..d3a2c680 100644
  
 -  win_title.append(fmt::format(" - Blender {}", BKE_blender_version_string()));
 +#ifndef ATLAS_BRAND_NAME
-+#  define ATLAS_BRAND_NAME "Blender by Atlas"
++#  define ATLAS_BRAND_NAME "Atlas Forge"
 +#endif
 +  win_title.append(fmt::format(" - {} {}", ATLAS_BRAND_NAME, BKE_blender_version_string()));
  
@@ -15361,7 +15366,7 @@ index 109f9388..85e48edd 100644
   * \{ */
  
 +#ifndef ATLAS_BRAND_NAME
-+#  define ATLAS_BRAND_NAME "Blender by Atlas"
++#  define ATLAS_BRAND_NAME "Atlas Forge"
 +#endif
 +
  static void print_version_full()

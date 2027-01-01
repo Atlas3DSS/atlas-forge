@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Deterministic 16-bit Sculpt Alpha synthesizer, post-processor, and library cache.
 
 Runs cleanly in BOTH plain Python 3 (unit tests) and Blender 5.2.5 LTS bundled Python with zero
@@ -462,12 +462,14 @@ def synthesize_procedural_alpha_heightfield(
                 else:
                     h = 0.50 + 0.04 * math.sin(u * 29.0 + p_phase) * math.sin(v * 31.0)
             elif kind == "chainmail":
-                # Interlocking chainmail rings
-                cells = 6.0 * p_freq_scale
-                fx = (u * cells) % 1.0 - 0.5
-                fy = (v * cells) % 1.0 - 0.5
+                # Interlocking periodic chainmail rings (integer cell count prevents quadrant seams when tiled)
+                cells = max(5, int(round(6.0 * p_freq_scale)))
+                pu = (x / float(size)) * cells
+                pv = (y / float(size)) * cells
+                fx = (pu % 1.0) - 0.5
+                fy = (pv % 1.0) - 0.5
                 r1 = math.hypot(fx, fy)
-                r2 = math.hypot(((u * cells + 0.5) % 1.0) - 0.5, ((v * cells + 0.5) % 1.0) - 0.5)
+                r2 = math.hypot(((pu + 0.5) % 1.0) - 0.5, ((pv + 0.5) % 1.0) - 0.5)
                 ring1 = math.exp(-((r1 - 0.34) ** 2) / 0.008)
                 ring2 = math.exp(-((r2 - 0.34) ** 2) / 0.008) * 0.85
                 h = max(ring1, ring2)

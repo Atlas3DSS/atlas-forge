@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Omni-First Meshmixer / Omni-Brush Surgery Workbench inside Atlas Forge (Built on Blender).
 
 Keeps Creative Mode zero-chrome at rest (atlas-creative-ui/v1.1 + Ctrl+F10 Power User) while

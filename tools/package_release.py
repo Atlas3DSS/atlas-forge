@@ -272,6 +272,19 @@ echo "[atlas-forge] Verifying release SHA256SUMS.txt..."
 (cd "${{SRC_DIR}}" && sha256sum -c SHA256SUMS.txt --quiet)
 
 echo "[atlas-forge] Installing Atlas Forge 5.2.5 LTS into ${{PREFIX}}..."
+if [[ -e "${{PREFIX}}" ]]; then
+  if [[ ! -d "${{PREFIX}}" ]]; then
+    echo "ERROR: Refusing to replace existing non-directory path: ${{PREFIX}}" >&2
+    exit 1
+  fi
+  if [[ -n "$(ls -A "${{PREFIX}}" 2>/dev/null)" ]]; then
+    if [[ ! -x "${{PREFIX}}/bin/atlas-forge" || ! -f "${{PREFIX}}/release_manifest.json" ]]; then
+      echo "ERROR: Refusing to replace existing non-empty directory that is not an Atlas Forge install: ${{PREFIX}}" >&2
+      echo "       (Expected both bin/atlas-forge and release_manifest.json. Choose an empty or dedicated --prefix.)" >&2
+      exit 1
+    fi
+  fi
+fi
 mkdir -p "$(dirname "${{PREFIX}}")" "${{BIN_DIR}}" "${{PACKS_DIR}}"
 STAGE="${{PREFIX}}.stage.$$"
 rm -rf "${{STAGE}}"
@@ -332,10 +345,17 @@ set -euo pipefail
 PREFIX="${1:-${HOME}/.local/opt/atlas-forge}"
 BIN_DIR="${2:-${HOME}/.local/bin}"
 
+if [[ -e "${PREFIX}" ]]; then
+  if [[ ! -d "${PREFIX}" || ! -x "${PREFIX}/bin/atlas-forge" || ! -f "${PREFIX}/release_manifest.json" ]]; then
+    echo "ERROR: Refusing to remove path that is not a verified Atlas Forge install: ${PREFIX}" >&2
+    echo "       (Expected both bin/atlas-forge and release_manifest.json.)" >&2
+    exit 1
+  fi
+  rm -rf "${PREFIX}"
+fi
 rm -f "${BIN_DIR}/atlas-forge" "${BIN_DIR}/atlas-forge-verify"
 rm -f "${HOME}/.local/share/applications/atlas-forge.desktop"
 rm -f "${HOME}/.local/share/icons/hicolor/scalable/apps/atlas-forge.svg"
-rm -rf "${PREFIX}"
 echo "[atlas-forge] Uninstalled from ${PREFIX} (user packs in ~/.local/share/atlas/packs preserved)."
 """,
         encoding="utf-8",
@@ -392,6 +412,8 @@ code compiled into app/blender.
 Written Offer (GPLv3 Section 6(b)):
 Atlas Creative Lab will provide the complete machine-readable corresponding source code
 for this binary distribution for at least three years following distribution.
+To request the corresponding source, open an issue or download from the public repository
+at https://github.com/Atlas3DSS/atlas-forge or contact opensource@atlas3dss.com.
 """
 
 
@@ -518,7 +540,7 @@ def build_release(
     for cfile in sorted((ROOT / "contracts").glob("*.json")):
         shutil.copy2(cfile, contracts_dst / cfile.name)
 
-    # 5. Copy/generate exact GPL-3.0 corresponding source patch over pinned upstream v5.2.5 (no stale fork commit!)
+    # 5. Copy exact GPL-3.0 corresponding source patch over pinned upstream v5.2.5
     blender_repo = Path(os.environ.get("ATLAS_BLENDER_REPO", str(ROOT / "blender")))
     src_dst = stage_dir / "source"
     src_dst.mkdir(parents=True, exist_ok=True)

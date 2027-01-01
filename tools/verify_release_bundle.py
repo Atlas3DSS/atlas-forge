@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Automated Release Compliance & Turnkey Install Verification Gate for Atlas Forge.
 
 Checks all 6 hard ship gates on a packaged release bundle:
@@ -16,7 +16,9 @@ import argparse
 import ast
 import hashlib
 import json
+import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -79,13 +81,50 @@ def verify_release_bundle(
         },
     )
 
-    # Gate 2: GPL-3.0 corresponding source & license notices
+    # Gate 2: GPL-3.0 corresponding source, patch/binary brand parity, and zero local build paths
     lic_md = rdir / "app/license/license.md"
     src_offer = rdir / "GPL3_SOURCE_OFFER.txt"
     pin_json = rdir / "source/UPSTREAM_PIN.json"
     patch_files = sorted((rdir / "source").glob("*.patch")) if (rdir / "source").is_dir() else []
     patch_ok = bool(patch_files) and patch_files[0].stat().st_size > 100
-    gpl_ok = lic_md.is_file() and src_offer.is_file() and pin_json.is_file() and patch_ok
+    patch_text = patch_files[0].read_text(encoding="utf-8", errors="replace") if patch_ok else ""
+    patch_brand_defs = patch_text.count('+#  define ATLAS_BRAND_NAME "Atlas Forge"')
+    patch_legacy_brand_hits = patch_text.count("Blender by Atlas")
+
+    blender_bin = rdir / "app/blender"
+    bin_version_line = ""
+    bin_legacy_brand_hits = -1
+    bin_local_path_hits: list[str] = []
+    if blender_bin.is_file():
+        vp = subprocess.run([str(blender_bin), "--version"], capture_output=True, text=True, timeout=30)
+        bin_version_line = vp.stdout.splitlines()[0].strip() if vp.stdout.splitlines() else ""
+        raw_bin = blender_bin.read_bytes()
+        bin_legacy_brand_hits = raw_bin.count(b"Blender by Atlas")
+        forbidden_prefixes: list[bytes] = [b"/blender_by_atlas"]
+        home_dir = os.path.expanduser("~").rstrip("/")
+        if home_dir and home_dir != "~":
+            forbidden_prefixes.append((home_dir + "/").encode("utf-8"))
+        extra_prefixes = os.environ.get("ATLAS_FORBIDDEN_BUILD_PREFIXES", "")
+        for item in extra_prefixes.split(":"):
+            item = item.strip()
+            if item:
+                forbidden_prefixes.append(item.encode("utf-8"))
+        for forbidden_prefix in forbidden_prefixes:
+            if forbidden_prefix in raw_bin:
+                bin_local_path_hits.append(forbidden_prefix.decode("utf-8", errors="ignore"))
+        for m in re.finditer(rb"/(?:home|mnt|Users)/[A-Za-z0-9_.-]+/[^\x00\s]*atlas[^\x00\s]*", raw_bin):
+            hit = m.group(0).decode("utf-8", errors="ignore")
+            if hit not in bin_local_path_hits:
+                bin_local_path_hits.append(hit)
+
+    brand_parity_ok = (
+        patch_brand_defs >= 2
+        and patch_legacy_brand_hits == 0
+        and bin_version_line.startswith("Atlas Forge 5.2.5 LTS")
+        and bin_legacy_brand_hits == 0
+        and len(bin_local_path_hits) == 0
+    )
+    gpl_ok = lic_md.is_file() and src_offer.is_file() and pin_json.is_file() and patch_ok and brand_parity_ok
     _rec(
         "gpl3_corresponding_source",
         gpl_ok,
@@ -94,6 +133,11 @@ def verify_release_bundle(
             "source_offer_present": src_offer.is_file(),
             "upstream_pin_present": pin_json.is_file(),
             "diff_patch_bytes": patch_files[0].stat().st_size if patch_files else 0,
+            "patch_atlas_forge_brand_defs": patch_brand_defs,
+            "patch_legacy_brand_hits": patch_legacy_brand_hits,
+            "binary_version_line": bin_version_line,
+            "binary_legacy_brand_hits": bin_legacy_brand_hits,
+            "binary_local_build_path_prefixes": bin_local_path_hits,
         },
     )
 
@@ -177,11 +221,37 @@ def verify_release_bundle(
                 "--hardlink",
             ]
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+
+            # Also verify install.sh & uninstall.sh refuse to clobber non-Atlas-Forge directories
+            foreign_dir = tmp / "foreign_apps"
+            foreign_dir.mkdir(parents=True, exist_ok=True)
+            sentinel = foreign_dir / "keep_me.txt"
+            sentinel.write_text("do-not-delete\n", encoding="utf-8")
+            refuse_inst = subprocess.run(
+                [str(rdir / "install.sh"), "--prefix", str(foreign_dir), "--bin-dir", str(bin_dir), "--packs-dir", str(packs_dir), "--no-desktop", "--skip-verify", "--hardlink"],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            refuse_uninst = subprocess.run(
+                [str(rdir / "uninstall.sh"), str(foreign_dir), str(bin_dir)],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            prefix_guard_ok = (
+                refuse_inst.returncode != 0
+                and refuse_uninst.returncode != 0
+                and sentinel.is_file()
+                and sentinel.read_text(encoding="utf-8") == "do-not-delete\n"
+            )
+
             smoke_ok = (
                 proc.returncode == 0
                 and "ATLAS_FORGE_VERIFY_PASS:" in proc.stdout
                 and (bin_dir / "atlas-forge").is_symlink()
                 and (packs_dir / "atlas-miniature-sculpt-starter/manifest.json").is_file()
+                and prefix_guard_ok
             )
             verify_line = next((l for l in proc.stdout.splitlines() if "ATLAS_FORGE_VERIFY_PASS:" in l), "")
             _rec(
@@ -189,6 +259,7 @@ def verify_release_bundle(
                 smoke_ok,
                 {
                     "returncode": proc.returncode,
+                    "prefix_safety_guard_ok": prefix_guard_ok,
                     "verify_line": verify_line,
                     "stderr_tail": proc.stderr[-400:] if proc.returncode != 0 else "",
                 },

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Live Headless Atlas Forge 5.2.5 LTS End-to-End Verification for Optional Free Camera (Meshmixer Style).
 
 Verifies inside compiled Atlas Forge 5.2.5 LTS:

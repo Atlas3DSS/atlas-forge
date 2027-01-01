@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Open-Core / Pro Studio Asset Pack verifier, builder, and local registry for Atlas Forge (Built on Blender).
 
 Implements contract: atlas-pro-pack/v1 (contracts/pro_pack.schema.json).

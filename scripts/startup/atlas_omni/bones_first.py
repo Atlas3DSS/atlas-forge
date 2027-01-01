@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Bones-First Rig-Conditioned TRELLIS + Omni Animation Workbench inside Atlas Forge (Built on Blender).
 
 Inverts AI 3D rigging to BONES-FIRST so characters have clean skeletons from frame 1:

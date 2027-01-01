@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Closed-loop monotonic Plan -> Generate -> Audit -> Repair -> Regenerate engine for TRELLIS.2-4B.
 
 Communicates strictly out-of-process with the MIT TRELLIS.2 worker over loopback HTTP

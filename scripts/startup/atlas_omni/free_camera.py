@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Optional Free Camera (Meshmixer Style) navigation mode for Atlas Forge (Built on Blender).
 
 Design guarantees:

@@ -42,12 +42,15 @@ if command -v ccache >/dev/null 2>&1; then
 fi
 
 export CUDA_VISIBLE_DEVICES=""
+PREFIX_MAP_FLAGS="-ffile-prefix-map=${WORKROOT}=. -ffile-prefix-map=${BLENDER_SRC}=. -ffile-prefix-map=${LIBDIR}=lib/linux_x64"
 
 echo "[1/3] Configuring CMake (Atlas Forge default from patch, Wayland+X11, Vulkan+OpenGL, Manifold ON, Cycles CPU Embree) ..."
 cmake -S "${BLENDER_SRC}" -B "${BUILD_DIR}" -G Ninja \
   -DCMAKE_C_COMPILER="${CC_BIN}" \
   -DCMAKE_CXX_COMPILER="${CXX_BIN}" \
   -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG ${PREFIX_MAP_FLAGS}" \
+  -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG ${PREFIX_MAP_FLAGS}" \
   -DCMAKE_INSTALL_PREFIX="${INSTALL_DIR}" \
   -DLIBDIR="${LIBDIR}" \
   "${CMAKE_EXTRA[@]}" \
