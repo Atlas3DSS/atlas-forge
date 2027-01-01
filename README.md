@@ -377,5 +377,6 @@ This repository and its Blender fork modifications are distributed strictly unde
 
 ## Related
 
+- [atlas-toolkit](https://github.com/Atlas3DSS/atlas-toolkit): the hub linking Atlas 3DSS standalone mesh tools.
 - [atlas-ingine](https://github.com/Atlas3DSS/atlas-ingine): the engine repository. `ingine-serve`, the optional local model server, comes from it.
 - [ZERO_CHROME_AGENTIC_UX.md](https://github.com/Atlas3DSS/atlas-ingine/blob/main/docs/ZERO_CHROME_AGENTIC_UX.md) in atlas-ingine: the design document for the two modes. [docs/ZERO_CHROME.md](docs/ZERO_CHROME.md#design-document-and-code) lists where this build does less than the specification in the token file.
